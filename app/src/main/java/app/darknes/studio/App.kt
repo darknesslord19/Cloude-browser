@@ -18,16 +18,25 @@ object Prefs {
 
     fun init(c: Context) {
         p = c.getSharedPreferences("studio", Context.MODE_PRIVATE)
-        theme.value = p.getString("theme", "sistem")!!
+        theme.value = p.getString("theme", "koyu")!!
+        style.value = p.getString("style", "A")!!
+        robot.value = p.getBoolean("robot", true)
     }
 
     fun setTheme(v: String) { theme.value = v; p.edit().putString("theme", v).apply() }
-    var repo: String
-        get() = p.getString("repo", "")!!
-        set(v) = p.edit().putString("repo", v.trim()).apply()
-    var token: String
-        get() = p.getString("token", "")!!
-        set(v) = p.edit().putString("token", v.trim()).apply()
+    val style = mutableStateOf("A")
+    val robot = mutableStateOf(true)
+    fun setStyle(v: String) { style.value = v; p.edit().putString("style", v).apply() }
+    fun setRobot(v: Boolean) { robot.value = v; p.edit().putBoolean("robot", v).apply() }
+    var hue: Int
+        get() = p.getInt("hue", 0)
+        set(v) = p.edit().putInt("hue", v).apply()
+    var robotX: Float
+        get() = p.getFloat("robotX", -1f)
+        set(v) = p.edit().putFloat("robotX", v).apply()
+    var robotY: Float
+        get() = p.getFloat("robotY", -1f)
+        set(v) = p.edit().putFloat("robotY", v).apply()
     var link: String
         get() = p.getString("link", "")!!
         set(v) = p.edit().putString("link", v.trim()).apply()
@@ -44,7 +53,7 @@ class App : Application() {
         Prefs.init(this)
         Store.init(this)
         // Süreç kapanırken yarım kalan derlemeler sonsuza kadar "Derleniyor" görünmesin
-        Store.projects().filter { it.status == "Derleniyor" || it.status == "Gönderiliyor" }
+        Store.projects().filter { it.status == "Derleniyor" }
             .forEach { Store.save(it.copy(status = "Yarıda kaldı")) }
     }
 }

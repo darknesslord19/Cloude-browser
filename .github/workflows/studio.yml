@@ -14,7 +14,30 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - run: gradle assembleDebug --no-daemon -PbuildNumber=${{ github.run_number }}
+      - name: aapt2 (Sketchware-Pro kopyasından) ve SDK
+        run: |
+          base=https://raw.githubusercontent.com/darknesslord19/Sketchware-Pro/637cda551f19386012d1b853f21d9e2a600d575c/app/src/main/assets/aapt
+          for abi in arm64-v8a x86_64; do
+            mkdir -p app/src/main/jniLibs/$abi
+            curl -fsSL $base/aapt2-$abi -o app/src/main/jniLibs/$abi/libaapt2.so
+          done
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+      - run: gradle assembleDebug assembleDebugAndroidTest --no-daemon -PbuildNumber=${{ github.run_number }}
+      - name: Emülatör hızlandırma
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Telefonda derleme testi
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: bash ci/device-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots, if-no-files-found: ignore }
       - name: Yayınla (tarayıcının "latest" sürümüne dokunmaz)
         env:
           GH_TOKEN: ${{ github.token }}

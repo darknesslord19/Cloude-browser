@@ -13,8 +13,10 @@ data class Project(
     val version: String,
     val symbol: String,
     val color: Long,
-    val status: String,
-    val log: String,
+    val status: String = "Derlenmedi",
+    val log: String = "",
+    val build: Int = 0,
+    val libs: List<String> = emptyList(),
 ) {
     val tag get() = "%03d".format(no)
 }
@@ -35,8 +37,9 @@ object Store {
         android.os.Handler(android.os.Looper.getMainLooper()).post { revision.intValue++ }
     }
 
-    private fun dir(no: Int) = File(root, "%03d".format(no))
+    fun dir(no: Int) = File(root, "%03d".format(no))
     fun src(no: Int) = File(dir(no), "src")
+    fun apk(no: Int) = File(dir(no), "app.apk")
 
     @Synchronized
     fun projects(): List<Project> =
@@ -47,43 +50,53 @@ object Store {
         val f = File(dir(no), "project.json")
         if (!f.exists()) return null
         val j = JSONObject(f.readText())
+        val libs = j.optJSONArray("libs") ?: JSONArray()
         return Project(no, j.getString("name"), j.getString("pkg"), j.optString("version", "1.0"),
-            j.optString("symbol", "A"), j.optLong("color", 0xFF7C6CFF), j.optString("status", "Derlenmedi"), j.optString("log"))
+            j.optString("symbol", "A"), j.optLong("color", 0xFF6A55E8), j.optString("status", "Derlenmedi"), j.optString("log"),
+            j.optInt("build"), (0 until libs.length()).map { libs.getString(it) })
     }
 
     @Synchronized
     fun save(p: Project) {
         File(dir(p.no), "project.json").writeText(JSONObject().put("name", p.name).put("pkg", p.pkg)
             .put("version", p.version).put("symbol", p.symbol).put("color", p.color)
-            .put("status", p.status).put("log", p.log).toString())
+            .put("status", p.status).put("log", p.log).put("build", p.build).put("libs", JSONArray(p.libs)).toString())
         touched()
     }
 
+    private val pkgRule = Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")
+
     @Synchronized
-    fun create(name: String): Project {
+    fun create(name: String, pkg: String = "", version: String = "1.0", color: Long = 0xFF6A55E8): Project {
         require(name.isNotBlank()) { "Proje adı boş olamaz" }
         val no = (projects().maxOfOrNull { it.no } ?: 0) + 1
+        val id = pkg.trim().ifEmpty { "app.darknes.p%03d".format(no) }
+        require(pkgRule.matches(id)) { "Paket adı küçük harfli olmalı, örnek: app.darknes.oyun" }
+        dir(no).deleteRecursively()
         src(no).mkdirs()
-        val p = Project(no, name.trim(), "app.darknes.p%03d".format(no), "1.0",
-            name.trim().take(1).uppercase(), 0xFF7C6CFF, "Derlenmedi", "")
+        val p = Project(no, name.trim(), id, version.trim().ifEmpty { "1.0" }, name.trim().take(1).uppercase(), color)
         save(p)
         Templates.files(p).forEach { (path, text) -> file(no, path).apply { parentFile?.mkdirs() }.writeText(text) }
         touched()
         return p
     }
 
-    /** İsim, simge, renk ya da sürüm değişince APK tarafındaki dosyaları da günceller. */
+    /** Ad, renk değişince kaynak dosyaları da güncellenir. */
     @Synchronized
     fun update(p: Project, who: String) {
         val old = get(p.no) ?: return
         save(p)
-        if (old.name != p.name) write(p.no, "app/src/main/res/values/strings.xml", Templates.strings(p), who)
-        if (old.color != p.color) write(p.no, "app/src/main/res/drawable/ic_launcher.xml", Templates.icon(p), who)
-        if (old.version != p.version) {
-            val gradle = file(p.no, "app/build.gradle.kts")
-            if (gradle.exists()) write(p.no, "app/build.gradle.kts",
-                gradle.readText().replace(Regex("versionName = \"[^\"]*\""), "versionName = \"" + p.version.filter { it.isLetterOrDigit() || it in ".-_" } + "\""), who)
-        }
+        if (old.name != p.name) write(p.no, "res/values/strings.xml", Templates.strings(p), who)
+        if (old.color != p.color && file(p.no, "res/drawable/ic_launcher.xml").isFile)
+            write(p.no, "res/drawable/ic_launcher.xml", Templates.icon(p), who)
+    }
+
+    /** Galeriden seçilen resmi proje simgesi yapar. */
+    @Synchronized
+    fun setIcon(no: Int, png: ByteArray) {
+        file(no, "res/drawable/ic_launcher.xml").delete()
+        file(no, "res/drawable/ic_launcher.png").apply { parentFile?.mkdirs() }.writeBytes(png)
+        touched()
     }
 
     @Synchronized
@@ -160,21 +173,28 @@ object Store {
 
     @Synchronized
     fun revert(no: Int, c: Change) {
-        if (c.existed) write(no, c.path, File(dir(no), "history/${c.id}").readText(), "Geri alma #${c.id}")
-        else if (file(no, c.path).isFile) remove(no, c.path, "Geri alma #${c.id}")
+        if (c.existed) {
+            val f = file(no, c.path)
+            val old = File(dir(no), "history/${c.id}").readBytes()
+            remember(no, c.path, "Geri alma #${c.id}")
+            f.parentFile?.mkdirs()
+            f.writeBytes(old)
+            touched()
+        } else if (file(no, c.path).isFile) remove(no, c.path, "Geri alma #${c.id}")
     }
 
-    fun addLibrary(no: Int, coordinate: String, who: String) {
+    @Synchronized
+    fun addLibrary(no: Int, coordinate: String) {
+        val p = get(no) ?: error("Proje yok")
         val c = coordinate.trim()
-        require(Regex("[\\w.-]+:[\\w.-]+:[\\w.+-]+").matches(c)) { "Biçim: grup:ad:sürüm" }
-        val path = "app/build.gradle.kts"
-        val text = read(no, path)
-        require(!text.contains("\"$c\"")) { "Kütüphane zaten ekli" }
-        require(text.contains("dependencies {")) { "dependencies bloğu bulunamadı" }
-        write(no, path, text.replaceFirst("dependencies {", "dependencies {\n    implementation(\"$c\")"), who)
+        require(Maven.valid(c)) { "Biçim: grup:ad:sürüm" }
+        val key = c.substringBeforeLast(':')
+        save(p.copy(libs = p.libs.filter { it.substringBeforeLast(':') != key } + c))
     }
 
-    fun libraries(no: Int): List<String> = runCatching {
-        Regex("implementation\\(\"([^\"]+)\"\\)").findAll(read(no, "app/build.gradle.kts")).map { it.groupValues[1] }.toList()
-    }.getOrDefault(emptyList())
+    @Synchronized
+    fun removeLibrary(no: Int, coordinate: String) {
+        val p = get(no) ?: return
+        save(p.copy(libs = p.libs - coordinate))
+    }
 }

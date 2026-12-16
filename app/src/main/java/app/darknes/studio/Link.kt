@@ -16,8 +16,8 @@ object Tools {
         Tool("projeleri_listele", "DarknesStudio projelerini listeler.", emptyList()) {
             Store.projects().joinToString("\n") { "#${it.tag} ${it.name} v${it.version} [${it.status}] ${it.pkg}" }.ifEmpty { "Henüz proje yok" }
         },
-        Tool("proje_olustur", "Yeni Android (Kotlin) projesi oluşturur.", listOf("ad")) {
-            val p = Store.create(it.getString("ad")); "Oluşturuldu: #${p.tag} ${p.name} (${p.pkg})"
+        Tool("proje_olustur", "Yeni Android projesi (Java + XML) oluşturur. paket boş olabilir.", listOf("ad", "paket")) {
+            val p = Store.create(it.getString("ad"), it.optString("paket")); "Oluşturuldu: #${p.tag} ${p.name} (${p.pkg})"
         },
         Tool("proje_guncelle", "Projenin adını, sürümünü, simgesini (1-2 karakter) ve rengini (#RRGGBB) değiştirir. Değişmeyecek alanı boş ver.", listOf("no", "ad", "surum", "simge", "renk")) {
             val p = Store.get(it.no()) ?: error("Proje yok")
@@ -29,20 +29,37 @@ object Tools {
                 color = if (color.length == 6) 0xFF000000 or color.toLong(16) else p.color), "Claude")
             "Güncellendi"
         },
-        Tool("dosyalari_listele", "Projedeki dosyaları listeler.", listOf("no")) { Store.files(it.no()).joinToString("\n") },
+        Tool("dosyalari_listele", "Projedeki dosyaları listeler. Yapı: AndroidManifest.xml, java/, res/, assets/, libs/ (jar/aar).", listOf("no")) { Store.files(it.no()).joinToString("\n") },
         Tool("dosya_oku", "Projeden bir dosya okur.", listOf("no", "yol")) { Store.read(it.no(), it.getString("yol")) },
         Tool("dosya_yaz", "Dosyayı oluşturur ya da tamamen değiştirir. Eski hali geçmişte saklanır.", listOf("no", "yol", "icerik")) {
-            Store.write(it.no(), it.getString("yol"), it.getString("icerik"), "Claude"); "Kaydedildi"
+            Store.write(it.no(), it.getString("yol"), it.getString("icerik"), "Claude")
+            Ops.note("Claude yazdı: " + it.getString("yol").substringAfterLast('/')); "Kaydedildi"
+        },
+        Tool("dosya_duzenle", "Dosyada tek geçen bir metni yenisiyle değiştirir (kes/yapıştır).", listOf("no", "yol", "eski", "yeni")) {
+            val text = Store.read(it.no(), it.getString("yol"))
+            val old = it.getString("eski")
+            val first = text.indexOf(old)
+            require(old.isNotEmpty() && first >= 0) { "Eski metin bulunamadı" }
+            require(text.indexOf(old, first + 1) < 0) { "Eski metin birden çok yerde geçiyor" }
+            Store.write(it.no(), it.getString("yol"), text.replace(old, it.getString("yeni")), "Claude")
+            Ops.note("Claude düzeltti: " + it.getString("yol").substringAfterLast('/')); "Düzeltildi"
         },
         Tool("dosya_sil", "Projeden bir dosya siler. Geçmişten geri alınabilir.", listOf("no", "yol")) {
-            Store.remove(it.no(), it.getString("yol"), "Claude"); "Silindi"
+            Store.remove(it.no(), it.getString("yol"), "Claude")
+            Ops.note("Claude sildi: " + it.getString("yol").substringAfterLast('/')); "Silindi"
         },
-        Tool("kutuphane_ekle", "Maven kütüphanesi ekler (grup:ad:sürüm).", listOf("no", "kutuphane")) {
-            Store.addLibrary(it.no(), it.getString("kutuphane"), "Claude"); "Eklendi"
+        Tool("kutuphane_listele", "Hazır kütüphane kataloğunu ve projeye ekli olanları gösterir.", listOf("no")) {
+            val p = Store.get(it.no()) ?: error("Proje yok")
+            "Ekli: " + p.libs.joinToString().ifEmpty { "yok" } + "\n" +
+                Maven.catalog.joinToString("\n") { l -> "${l.coordinate} - ${l.about} [${if (Maven.ready(l.coordinate)) "hazır" else "indirilmedi"}]" }
         },
-        Tool("derle", "Projeyi GitHub'da derlemeye başlar. Sonucu derleme_durumu ile sorgula.", listOf("no")) { GitHub.build(it.no()) },
+        Tool("kutuphane_ekle", "Projeye kütüphane ekler (grup:ad:sürüm). Gerekirse derlemede indirilir.", listOf("no", "kutuphane")) {
+            Store.addLibrary(it.no(), it.getString("kutuphane")); Ops.note("Claude kütüphane ekledi"); "Eklendi"
+        },
+        Tool("derle", "Projeyi telefonda derlemeye başlar. Sonucu derleme_durumu ile sorgula.", listOf("no")) { Builder.start(it.no()) },
         Tool("derleme_durumu", "Derleme durumunu ve hata logunu döndürür.", listOf("no")) {
-            val p = Store.get(it.no()) ?: error("Proje yok"); p.status + "\n" + p.log
+            val p = Store.get(it.no()) ?: error("Proje yok")
+            p.status + (if (p.status == "Derleniyor") " · " + Ops.text.value else "") + "\n" + p.log
         },
     )
 

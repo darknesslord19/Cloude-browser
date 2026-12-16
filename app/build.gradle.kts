@@ -11,7 +11,9 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (findProperty("buildNumber") as String?)?.toInt() ?: 1
-        versionName = "1.0.$versionCode"
+        versionName = "2.0.$versionCode"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
         create("shared") {
@@ -29,9 +31,37 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // aapt2 ayrı bir program olarak çalıştığı için diske açılmalı
+    packaging {
+        jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libaapt2.so" }
+        resources { excludes += listOf("META-INF/*.SF", "META-INF/*.RSA", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "about.html", "plugin.xml", "plugin.properties") }
+    }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("studio-assets"))
 }
 
+// Küçük kütüphaneler uygulamayla birlikte gelir (assets/libs)
+val bundled: Configuration by configurations.creating
+
+val studioAssets = tasks.register<Copy>("studioAssets") {
+    from(bundled) { into("libs") }
+    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+    from("$sdk/platforms/android-34/android.jar")
+    from("$sdk/build-tools/34.0.0/core-lambda-stubs.jar") { rename { "lambda-stubs.jar" } }
+    into(layout.buildDirectory.dir("studio-assets"))
+}
+tasks.named("preBuild") { dependsOn(studioAssets) }
+
 dependencies {
+    bundled("com.google.code.gson:gson:2.11.0")
+    bundled("org.jsoup:jsoup:1.18.1")
+    bundled("com.squareup.okhttp3:okhttp:4.12.0")
+    bundled("com.google.zxing:core:3.5.3")
+    bundled("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("org.eclipse.jdt:ecj:3.26.0")
+    implementation("com.android.tools:r8:8.5.35")
+    implementation("com.android.tools.build:apksig:8.5.2")
+    androidTestImplementation("androidx.test:runner:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")

@@ -1,6 +1,6 @@
 package app.darknes.studio
 
-/** Yeni proje iskeleti. */
+/** Yeni proje iskeleti (Java + XML, sketchware gibi). */
 object Templates {
     private fun xml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"")
@@ -18,51 +18,10 @@ object Templates {
     }
 
     fun files(p: Project): Map<String, String> = mapOf(
-        "settings.gradle.kts" to """pluginManagement {
-    repositories { google(); mavenCentral(); gradlePluginPortal() }
-}
-dependencyResolutionManagement {
-    repositories { google(); mavenCentral(); maven("https://jitpack.io") }
-}
-rootProject.name = "App${p.tag}"
-include(":app")
-""",
-        "build.gradle.kts" to """plugins {
-    id("com.android.application") version "8.5.2" apply false
-    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-}
-""",
-        "gradle.properties" to "org.gradle.jvmargs=-Xmx2g\nandroid.useAndroidX=true\n",
-        "app/build.gradle.kts" to """plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
+        "AndroidManifest.xml" to """<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${p.pkg}">
 
-android {
-    namespace = "${p.pkg}"
-    compileSdk = 34
-    defaultConfig {
-        applicationId = "${p.pkg}"
-        minSdk = 24
-        targetSdk = 34
-        versionCode = (findProperty("buildNumber") as String?)?.toInt() ?: 1
-        versionName = "${p.version}"
-    }
-    signingConfigs {
-        getByName("debug") { storeFile = file("debug.keystore") }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions { jvmTarget = "17" }
-}
-
-dependencies {
-}
-""",
-        "app/src/main/AndroidManifest.xml" to """<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
@@ -76,51 +35,47 @@ dependencies {
     </application>
 </manifest>
 """,
-        "app/src/main/java/${p.pkg.replace('.', '/')}/MainActivity.kt" to """package ${p.pkg}
+        "java/${p.pkg.replace('.', '/')}/MainActivity.java" to """package ${p.pkg};
 
-import android.app.Activity
-import android.os.Bundle
-import android.view.Gravity
-import android.widget.TextView
+import android.app.Activity;
+import android.os.Bundle;
+import android.widget.TextView;
+import android.widget.Toast;
 
-class MainActivity : Activity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(TextView(this).apply {
-            text = getString(R.string.app_name)
-            textSize = 24f
-            gravity = Gravity.CENTER
-        })
+public class MainActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.main);
+        final TextView title = findViewById(R.id.title);
+        findViewById(R.id.button).setOnClickListener(v ->
+                Toast.makeText(this, title.getText(), Toast.LENGTH_SHORT).show());
     }
 }
 """,
-        "app/src/main/res/values/strings.xml" to strings(p),
-        "app/src/main/res/drawable/ic_launcher.xml" to icon(p),
-    )
+        "res/layout/main.xml" to """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical">
 
-    /** GitHub'da projeyi derleyen iş akışı. */
-    fun workflow(p: Project) = """name: DarknesStudio ${p.tag}
-on:
-  push:
-    branches: ['proje/${p.tag}']
-permissions:
-  contents: write
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
-      - run: gradle assembleDebug --no-daemon -PbuildNumber=${'$'}{{ github.run_number }}
-      - name: APK yayınla
-        env:
-          GH_TOKEN: ${'$'}{{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk app.apk
-          gh release delete apk-${p.tag} --yes --cleanup-tag || true
-          gh release create apk-${p.tag} app.apk --target "${'$'}GITHUB_SHA" --latest=false --title "Proje ${p.tag}" --notes "DarknesStudio"
-"""
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/app_name"
+        android:textSize="24sp" />
+
+    <Button
+        android:id="@+id/button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Merhaba" />
+</LinearLayout>
+""",
+        "res/values/strings.xml" to strings(p),
+        "res/drawable/ic_launcher.xml" to icon(p),
+    )
 }
