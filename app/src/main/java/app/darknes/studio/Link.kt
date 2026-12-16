@@ -10,7 +10,7 @@ import java.net.URL
 object Tools {
     private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
 
-    private val writes = setOf("proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle")
+    private val writes = setOf("proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur")
 
     private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
 
@@ -59,6 +59,12 @@ object Tools {
             Store.addLibrary(it.no(), it.getString("kutuphane")); Ops.note("Claude kütüphane ekledi"); "Eklendi"
         },
         Tool("derle", "Projeyi telefonda derlemeye başlar. Sonucu derleme_durumu ile sorgula.", listOf("no")) { Builder.start(it.no()) },
+        Tool("kur", "Derlenen APK'nın kurulum ekranını telefonda açar. Kullanıcı 'Yükle'ye basar.", listOf("no")) {
+            val no = it.no()
+            check(Store.apk(no).isFile) { "Önce derle" }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { Installer.confirm(no) }.onFailure { e -> Ops.note("Kurulum açılamadı: ${e.message}") } }
+            "Kurulum ekranı açılıyor. Telefonda 'Yükle'ye basılmalı."
+        },
         Tool("derleme_durumu", "Derleme durumunu ve hata logunu döndürür.", listOf("no")) {
             val p = Store.get(it.no()) ?: error("Proje yok")
             p.status + (if (p.status == "Derleniyor") " · " + Ops.text.value else "") + "\n" + p.log

@@ -23,9 +23,21 @@ sleep 12
 adb exec-out screencap -p > shots/studio.png
 adb shell pidof app.darknes.studio || { adb logcat -d -s AndroidRuntime:E; exit 1; }
 
-# Yüzen robot ve takip paneli: ekran görüntüleri günlüğe yazılır
-shot() { adb exec-out screencap -p > $1.png; convert $1.png -resize 360x -quality 55 $1.jpg; base64 -w 4000 $1.jpg | sed "s/^/B64 $1 /"; }
+# Ekran görüntüleri küçük boyda alınıp günlüğe yazılır
+shot() { adb exec-out screencap -p > $1.png; base64 -w 4000 $1.png | sed "s/^/B64 $1 /"; }
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb pull /sdcard/ui.xml ui.xml >/dev/null
+  xy=$(python3 -I -c 'import re,sys
+for m in re.finditer(r"<node [^>]*>", open("ui.xml",encoding="utf-8").read()):
+    n=m.group(0)
+    if re.search(r" text=\""+re.escape(sys.argv[1]), n):
+        a=[int(v) for v in re.findall(r"\d+", re.search(r"bounds=\"([^\"]+)", n).group(1))]
+        print((a[0]+a[2])//2, (a[1]+a[3])//2); break' "$1")
+  [ -n "$xy" ] && adb shell input tap $xy; sleep 3
+}
 adb shell am force-stop app.darknes.studio
+adb shell wm size 540x1200
+adb shell wm density 210
 adb shell appops set app.darknes.studio SYSTEM_ALERT_WINDOW allow
 adb shell pm grant app.darknes.studio android.permission.POST_NOTIFICATIONS
 adb shell appops set app.darknes.studio MANAGE_EXTERNAL_STORAGE allow
@@ -33,8 +45,10 @@ adb shell appops set app.darknes.studio REQUEST_INSTALL_PACKAGES allow
 adb shell dumpsys deviceidle whitelist +app.darknes.studio
 adb shell am start -W -n app.darknes.studio/.MainActivity
 sleep 10; shot ana
-adb shell input tap 985 220; sleep 3; shot ayar
-adb shell input keyevent 4; sleep 1
+tap_text "Deneme"
+tap_text "İzinler"; shot izinler
+adb shell input keyevent 4; sleep 2
+tap_text "İkon ve arka plan"; shot tasarim
 adb shell input keyevent 3; sleep 5; shot disarida
-adb shell input tap 130 1985; sleep 4; shot panel
+adb shell input tap 60 990; sleep 4; shot panel
 adb shell pidof app.darknes.studio || { adb logcat -d -s AndroidRuntime:E; exit 1; }

@@ -14,6 +14,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - run: bash ci/check-libs.sh
       - name: aapt2 (Sketchware-Pro kopyasından) ve SDK
         run: |
           base=https://raw.githubusercontent.com/darknesslord19/Sketchware-Pro/637cda551f19386012d1b853f21d9e2a600d575c/app/src/main/assets/aapt

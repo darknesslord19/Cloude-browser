@@ -13,10 +13,22 @@ object Ops {
     val busy = mutableStateOf(false)
     /** Takip panelinden "Ayar ekranı" istendiğinde açılır. */
     val openSettings = mutableStateOf(false)
+    /** Kurulum onayı bekleyen proje (0 = yok). */
+    val pending = mutableStateOf(0)
     /** En yeni işlem en üstte. Sadece ana iş parçacığında değişir. */
     val log = ArrayDeque<String>()
     private val main = Handler(Looper.getMainLooper())
     private val idle = Runnable { if (!busy.value) Floating.robot?.stop() }
+
+    /** Derleme bitti: önce sonucu yazar, sonra kurulum onayı ister. */
+    fun built(no: Int) {
+        done("Derleme bitti, operasyon başarılı", "star")
+        main.postDelayed({
+            pending.value = no
+            done("Kurulum için onay istiyorum")
+            Floating.showPanel()
+        }, 3500)
+    }
 
     private fun add(msg: String) {
         log.addFirst(SimpleDateFormat("HH:mm", Locale.ROOT).format(Date()) + "  " + msg)

@@ -117,6 +117,11 @@ object Floating {
         panelAt = null
     }
 
+    /** Kurulum onayı gibi bir şey beklerken paneli kendiliğinden açar. */
+    fun showPanel() {
+        if (robot != null && panel == null) openPanel() else refresh()
+    }
+
     private fun placePanel() {
         val box = panel ?: return
         val at = panelAt ?: return
@@ -170,6 +175,8 @@ object Floating {
             buttons.forEachIndexed { i, b -> r.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) leftMargin = dp(8) }) }
             box.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
+        val waiting = Store.get(Ops.pending.value)
+        if (waiting != null) row(button("Onayla ve kur: " + waiting.name, accent) { closePanel(); Installer.confirm(waiting.no) })
         row(button(if (Prefs.linkOn) "Bağlantıyı kes" else "Bağlan", if (Prefs.linkOn) red else accent) {
             Prefs.linkOn = !Prefs.linkOn
             LinkService.apply(context)

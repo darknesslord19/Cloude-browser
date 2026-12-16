@@ -146,13 +146,23 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
                 items(projects, key = { it.no }) { p ->
                     Surface({ onOpen(p.no) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Badge(p, 48)
-                            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                                Text(p.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("#${p.tag} · v${p.version}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Badge(p, 48)
+                                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                    Text(p.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("#${p.tag} · v${p.version}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Status(p.status)
                             }
-                            Status(p.status)
+                            if (p.status == "Başarılı") Text("Derleme bitti, operasyon başarılı", fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 10.dp))
+                            if (p.status == "Başarılı" && Ops.pending.value == p.no) {
+                                Text("Kurulum için onay istiyorum", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                                Button({ runCatching { Installer.confirm(p.no) } }, Modifier.fillMaxWidth().padding(top = 8.dp), shape = MaterialTheme.shapes.small) {
+                                    Text("Onayla ve kur")
+                                }
+                            }
                         }
                     }
                 }
@@ -218,6 +228,7 @@ private class Tile(val id: String, val title: String, val icon: ImageVector)
 private val tiles = listOf(
     Tile("ekran", "Ekranlar", Icons.Rounded.Dashboard), Tile("java", "Java kodu", Icons.Rounded.Code),
     Tile("dosya", "Tüm dosyalar", Icons.Rounded.Folder), Tile("lib", "Kütüphane", Icons.Rounded.Extension), Tile("izin", "İzinler", Icons.Rounded.Security),
+    Tile("tasarim", "İkon ve arka plan", Icons.Rounded.Palette),
     Tile("derle", "Derleme", Icons.Rounded.Build), Tile("gecmis", "Geçmiş", Icons.Rounded.History),
 )
 
@@ -305,6 +316,7 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
                 }
                 "lib" -> Libraries(p)
                 "izin" -> ProjectPermissions(p)
+                "tasarim" -> DesignPage(p)
                 "derle" -> BuildPage(p, onOpen, { install() })
                 else -> {
                     val changes = remember(rev) { Store.history(no) }

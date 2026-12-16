@@ -16,6 +16,20 @@ object Installer {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /** Derlenen projenin kurulum ekranını açar; son "Yükle" onayını Android ister. */
+    fun confirm(no: Int) {
+        val c = App.context
+        check(Store.apk(no).isFile) { "Önce derle" }
+        if (!c.packageManager.canRequestPackageInstalls()) {
+            c.startActivity(Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", android.net.Uri.parse("package:" + c.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        install(c, Store.apk(no))
+        Ops.pending.value = 0
+        Ops.note("Kurulum ekranı açıldı")
+    }
+
     /** DarknesStudio'nun son sürümü. */
     fun update(c: Context) {
         Ops.step("Yeni sürüm indiriliyor")
