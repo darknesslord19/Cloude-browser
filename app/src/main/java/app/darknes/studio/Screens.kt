@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
@@ -148,8 +150,10 @@ private fun Dot(color: Color) = Box(Modifier.size(6.dp).background(color, Circle
 
 @Composable
 private fun SquareButton(icon: ImageVector, label: String, onClick: () -> Unit) = Surface(
-    onClick, Modifier.size(44.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    onClick, Modifier.size(44.dp), shape = RoundedCornerShape(12.dp),
+    color = if (skin() === redSkin) Color.White.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant,
+    contentColor = if (skin() === redSkin) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+    border = BorderStroke(1.dp, if (skin() === redSkin) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline),
 ) {
     Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(20.dp)) }
 }
@@ -169,16 +173,28 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
     val shown = projects.filter { it.name.contains(query, true) || it.pkg.contains(query, true) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(Color(0xFF2F7BEA), Color(0xFF6A55E8))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Code, null, Modifier.size(22.dp), Color.White)
+        val skin = skin()
+        val band = skin === redSkin
+        Row(Modifier.fillMaxWidth().then(if (band) Modifier.background(redSkin.brush) else Modifier).padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            val logo = when (skin) {
+                redSkin -> Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                goldSkin -> Modifier.background(goldSkin.brush, RoundedCornerShape(12.dp))
+                else -> Modifier.background(Brush.linearGradient(listOf(Color(0xFF2F7BEA), Color(0xFF6A55E8))), RoundedCornerShape(12.dp))
+            }
+            Box(Modifier.size(40.dp).then(logo), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Code, null, Modifier.size(22.dp), if (skin === goldSkin) goldSkin.onAccent else Color.White)
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("DarknesStudio", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Telefonda Android stüdyosu", fontSize = 12.sp, color = muted)
+                when (skin) {
+                    redSkin -> Text("DARKNES STUDIO", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Color.White, maxLines = 1)
+                    goldSkin -> Text("Darknes Studio", fontSize = 23.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, maxLines = 1)
+                    else -> Text("DarknesStudio", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("Telefonda Android stüdyosu", fontSize = 12.sp, color = if (band) Color.White.copy(alpha = 0.75f) else muted)
             }
             SquareButton(Icons.Rounded.Tune, "Ayarlar", onSettings)
         }
+        if (band) Spacer(Modifier.height(10.dp))
         TextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp), singleLine = true,
             placeholder = { Text("Projelerde ara", color = muted) }, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) },
@@ -224,7 +240,7 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
                 }
             }
         }
-        Button({ adding = true }, Modifier.fillMaxWidth().padding(20.dp, 6.dp, 20.dp, 14.dp).height(52.dp), shape = MaterialTheme.shapes.medium) {
+        AccentButton({ adding = true }, Modifier.fillMaxWidth().padding(20.dp, 6.dp, 20.dp, 14.dp).height(52.dp), shape = MaterialTheme.shapes.medium) {
             Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Yeni proje", fontWeight = FontWeight.SemiBold)
         }
     }
@@ -329,7 +345,7 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
 
     Scaffold(
         topBar = {
-            if (page.isEmpty()) Row(Modifier.statusBarsPadding().padding(20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (page.isEmpty()) Row(Modifier.then(if (skin() === redSkin) Modifier.background(redSkin.brush) else Modifier).statusBarsPadding().padding(20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 SquareButton(Icons.AutoMirrored.Rounded.ArrowBack, "Geri", onBack)
                 Spacer(Modifier.weight(1f))
                 SquareButton(Icons.Rounded.Edit, "Proje bilgisi") { dialog = "bilgi" }
@@ -347,7 +363,7 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
                 OutlinedButton({ install() }, Modifier.weight(1f).height(50.dp), enabled = !building && Store.apk(no).exists(), shape = MaterialTheme.shapes.medium) {
                     Icon(Icons.Rounded.InstallMobile, null); Spacer(Modifier.width(6.dp)); Text("APK kur")
                 }
-                Button({ build() }, Modifier.weight(1f).height(50.dp), enabled = !building, shape = MaterialTheme.shapes.medium) {
+                AccentButton({ build() }, Modifier.weight(1f).height(50.dp), enabled = !building, shape = MaterialTheme.shapes.medium) {
                     Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(if (building) "Derleniyor" else "Derle")
                 }
             }
@@ -358,10 +374,11 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
                 "" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
                     val muted = MaterialTheme.colorScheme.onSurfaceVariant
                     val seconds = Regex("Tamam: .*, ([\\d.,]+) sn").find(p.log)?.groupValues?.get(1)
-                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = if (skin() === redSkin) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(p, 60)
                         Column(Modifier.padding(start = 14.dp)) {
-                            Text(p.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (skin() === goldSkin) Text(p.name, fontSize = 24.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            else Text(p.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${p.pkg} · v${p.version}", fontSize = 12.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Dot(statusColor(p.status))

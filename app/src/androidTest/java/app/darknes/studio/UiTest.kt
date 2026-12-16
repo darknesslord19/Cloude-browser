@@ -1,0 +1,37 @@
+package app.darknes.studio
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Temaları ve bağlantı rozetini gerçek ekranda açıp görüntü alır. */
+@RunWith(AndroidJUnit4::class)
+class UiTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    private fun shot(name: String) {
+        Thread.sleep(1500)
+        val out = File(instrumentation.targetContext.getExternalFilesDir(null), "$name.png")
+        out.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun themes() {
+        if (Store.projects().isEmpty()) Store.create("Deneme", "app.darknes.ui")
+        val old = Prefs.theme.value
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.recreate() // ilk açılıştaki izin penceresi kapanır
+            listOf("kızıl" to "kizil", "altın" to "altin", "koyu" to "koyu").forEach { (id, file) ->
+                instrumentation.runOnMainSync { Prefs.setTheme(id); Link.status.value = "Bağlı" }
+                shot("tema-$file")
+                instrumentation.runOnMainSync { Ops.openSettings.value = true }
+                shot("tema-$file-ayar")
+                instrumentation.runOnMainSync { Ops.openSettings.value = false }
+            }
+        }
+        instrumentation.runOnMainSync { Prefs.setTheme(old); Link.status.value = "Kapalı" }
+    }
+}

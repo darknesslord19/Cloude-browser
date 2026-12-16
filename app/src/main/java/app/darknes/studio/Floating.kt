@@ -211,7 +211,7 @@ object Floating {
         val muted = 0xFF8B94A6.toInt()
         val red = 0xFFFF7A70.toInt()
         val ok = 0xFF3DDC97.toInt()
-        val accent = Prefs.accent.value.toInt()
+        val accent = accentValue().toInt()
         val connected = Link.status.value == "Bağlı"
         box.removeAllViews()
         box.background = shape(0xFA14171D.toInt(), 18, 0xFF242A34.toInt())

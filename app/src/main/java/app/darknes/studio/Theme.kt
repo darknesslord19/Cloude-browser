@@ -17,7 +17,7 @@ val accents = listOf(0xFF8B7CFF, 0xFFF5B23D, 0xFF4C9BFF, 0xFF2FD39A, 0xFFFF6FA8,
 
 @Composable
 fun isDark() = when (Prefs.theme.value) {
-    "koyu" -> true
+    "koyu", "kızıl", "altın" -> true
     "açık" -> false
     else -> isSystemInDarkTheme()
 }
@@ -25,16 +25,17 @@ fun isDark() = when (Prefs.theme.value) {
 @Composable
 fun StudioTheme(content: @Composable () -> Unit) {
     val dark = isDark()
-    val picked = Color(Prefs.accent.value)
+    val skin = skin()
+    val picked = Color(accentValue())
     // Açık temada renk yazı olarak da okunsun diye koyulaştırılır
     val accent = if (dark) picked else lerp(picked, Color.Black, 0.35f)
-    val onAccent = if (accent.luminance() > 0.3f) Color(0xFF111114) else Color.White
-    val bg = if (dark) Color(0xFF0C0E12) else Color(0xFFFFFFFF)
-    val card = if (dark) Color(0xFF14171D) else Color(0xFFF4F4F5)
-    val field = if (dark) Color(0xFF1B1F27) else Color(0xFFE9E9EB)
-    val text = if (dark) Color(0xFFEDF0F5) else Color(0xFF111114)
-    val muted = if (dark) Color(0xFF8B94A6) else Color(0xFF5E5E66)
-    val line = if (dark) Color(0xFF242A34) else Color(0xFFD9D9DD)
+    val onAccent = skin?.onAccent ?: if (accent.luminance() > 0.3f) Color(0xFF111114) else Color.White
+    val bg = skin?.bg ?: if (dark) Color(0xFF0C0E12) else Color(0xFFFFFFFF)
+    val card = skin?.card ?: if (dark) Color(0xFF14171D) else Color(0xFFF4F4F5)
+    val field = skin?.field ?: if (dark) Color(0xFF1B1F27) else Color(0xFFE9E9EB)
+    val text = skin?.text ?: if (dark) Color(0xFFEDF0F5) else Color(0xFF111114)
+    val muted = skin?.muted ?: if (dark) Color(0xFF8B94A6) else Color(0xFF5E5E66)
+    val line = skin?.line ?: if (dark) Color(0xFF242A34) else Color(0xFFD9D9DD)
     val tint = lerp(card, accent, 0.25f)
     MaterialTheme(
         colorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(

@@ -27,13 +27,14 @@ class MainActivity : ComponentActivity() {
         showAccess.value = savedInstanceState == null && Accesses.missing()
         setContent {
             StudioTheme {
-                val bar = MaterialTheme.colorScheme.background.toArgb()
+                val bar = if (skin() === redSkin) 0xFFD80E24.toInt() else MaterialTheme.colorScheme.background.toArgb()
+                val navigation = MaterialTheme.colorScheme.background.toArgb()
                 val dark = isDark()
                 SideEffect {
                     @Suppress("DEPRECATION")
                     window.apply {
                         statusBarColor = bar
-                        navigationBarColor = bar
+                        navigationBarColor = navigation
                         decorView.systemUiVisibility = if (dark) 0 else 0x2000 or 0x10
                     }
                 }
@@ -109,11 +110,10 @@ private fun OpsStrip() {
     Column {
         if (Ops.busy.value) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
         else HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Ops.text.value, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Claude: ${Link.status.value}", fontSize = 12.sp, maxLines = 1,
-                color = if (Link.status.value == "Bağlı") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+            ClaudeBadge(Link.status.value)
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.darknes.studio
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +35,12 @@ fun Sheet(title: String, onBack: () -> Unit, content: @Composable ColumnScope.()
                 Surface(onBack, Modifier.size(44.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Geri") }
                 }
-                Text(title, Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                when (skin()) {
+                    redSkin -> Text(title.uppercase(java.util.Locale("tr")), Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    goldSkin -> Text(title, Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 21.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                    else -> Text(title, Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                }
                 Spacer(Modifier.width(44.dp))
             }
             HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 8.dp))
@@ -81,17 +87,28 @@ fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("koyu" to "Koyu", "açık" to "Açık", "sistem" to "Sistem").forEach { (id, name) ->
                         val on = Prefs.theme.value == id
-                        Button({ Prefs.setTheme(id) }, Modifier.weight(1f), shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(0.dp),
+                        Button({ Prefs.setTheme(id); Floating.refresh() }, Modifier.weight(1f), shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(0.dp),
                             colors = if (on) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface)) { Text(name) }
                     }
                 }
-                Caption("Buton rengi")
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(Triple("kızıl", "Kızıl", redSkin), Triple("altın", "Altın", goldSkin)).forEach { (id, name, s) ->
+                        val on = Prefs.theme.value == id
+                        Button({ Prefs.setTheme(id); Floating.refresh() },
+                            Modifier.weight(1f).alpha(if (on) 1f else 0.4f).background(s.brush, MaterialTheme.shapes.small),
+                            shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(0.dp),
+                            colors = ButtonDefaults.buttonColors(Color.Transparent, s.onAccent)) { Text(name, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                val ready = skin() != null
+                Caption(if (ready) "Buton rengi · bu temada renk hazır gelir" else "Buton rengi")
                 accents.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).alpha(if (ready) 0.35f else 1f), horizontalArrangement = Arrangement.SpaceBetween) {
                         row.forEach { c ->
+                            val on = !ready && Prefs.accent.value == c
                             Box(Modifier.size(48.dp).background(Color(c), CircleShape)
-                                .border(if (Prefs.accent.value == c) 3.dp else 0.dp, if (Prefs.accent.value == c) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
-                                .clickable { Prefs.setAccent(c); Floating.refresh() })
+                                .border(if (on) 3.dp else 0.dp, if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                                .clickable(enabled = !ready) { Prefs.setAccent(c); Floating.refresh() })
                         }
                     }
                 }
