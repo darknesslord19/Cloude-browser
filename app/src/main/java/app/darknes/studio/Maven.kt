@@ -98,11 +98,11 @@ object Maven {
 
     private fun identity(f: File, artifact: String): String {
         val downloaded = File(root(), "repo").path + File.separator
-        val name = artifact.removeSuffix("-jvm")
+        // "-jvm" eki korunur: annotation (boş çatı) ile annotation-jvm (asıl sınıflar) ayrı dosyalardır
         val group = if (f.path.startsWith(downloaded))
             f.parentFile!!.parentFile!!.parentFile!!.path.removePrefix(downloaded).replace(File.separatorChar, '.')
-        else bundledGroups[name].orEmpty()
-        return "$group:$name"
+        else bundledGroups[artifact.removeSuffix("-jvm")].orEmpty()
+        return "$group:$artifact"
     }
 
     private val small = mapOf(
