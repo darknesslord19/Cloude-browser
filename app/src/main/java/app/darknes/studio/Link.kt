@@ -10,7 +10,7 @@ import java.net.URL
 object Tools {
     private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
 
-    private val writes = setOf("proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur")
+    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur")
 
     private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
 
@@ -20,6 +20,9 @@ object Tools {
         },
         Tool("proje_olustur", "Yeni Android projesi (Java + XML) oluşturur. paket boş olabilir.", listOf("ad", "paket")) {
             val p = Store.create(it.getString("ad"), it.optString("paket")); "Oluşturuldu: #${p.tag} ${p.name} (${p.pkg})"
+        },
+        Tool("github_aktar", "Herkese açık bir GitHub deposundaki Java + XML Android uygulamasını yeni proje olarak kopyalar. Depoya yazmaz.", listOf("adres")) {
+            val p = Import.run(it.getString("adres")); "Aktarıldı: no=${p.no} ${p.name} (${p.pkg}), kütüphaneler: ${p.libs.joinToString()}"
         },
         Tool("proje_guncelle", "Projenin adını, sürümünü, simgesini (1-2 karakter) ve rengini (#RRGGBB) değiştirir. Değişmeyecek alanı boş ver.", listOf("no", "ad", "surum", "simge", "renk")) {
             val p = Store.get(it.no()) ?: error("Proje yok")

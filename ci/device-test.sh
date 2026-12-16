@@ -7,7 +7,7 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 adb shell am instrument -w app.darknes.studio.test/androidx.test.runner.AndroidJUnitRunner | tee test.txt
 adb logcat -d -s AndroidRuntime:E | tail -60
-grep -q "^OK (4 tests)" test.txt || exit 1
+grep -q "^OK (5 tests)" test.txt || exit 1
 for pair in plain:app.darknes.test1 libs:app.darknes.test2 media:app.darknes.test4; do
   name=${pair%:*}; pkg=${pair#*:}
   adb pull /sdcard/Android/data/app.darknes.studio/files/$name.apk $name.apk || exit 1
@@ -18,6 +18,14 @@ for pair in plain:app.darknes.test1 libs:app.darknes.test2 media:app.darknes.tes
   adb exec-out screencap -p > shots/$name.png
   adb shell pidof $pkg || { adb logcat -d -s AndroidRuntime:E; exit 1; }
 done
+adb pull /sdcard/Android/data/app.darknes.studio/files/sparky.apk sparky.apk || exit 1
+adb install -r sparky.apk || exit 1
+adb logcat -c
+adb shell monkey -p com.darkness.sparkybrowser.studio -c android.intent.category.LAUNCHER 1
+sleep 12
+adb exec-out screencap -p > shots/sparky.png
+base64 -w 4000 shots/sparky.png | sed "s/^/B64 sparky /"
+adb shell pidof com.darkness.sparkybrowser.studio || { adb logcat -d -s AndroidRuntime:E; exit 1; }
 adb shell am start -W -n app.darknes.studio/.MainActivity
 sleep 12
 adb exec-out screencap -p > shots/studio.png

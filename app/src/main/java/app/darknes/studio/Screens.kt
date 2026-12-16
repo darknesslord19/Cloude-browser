@@ -241,6 +241,14 @@ private fun NewProject(next: Int, onClose: () -> Unit, onCreated: (Int) -> Unit)
     var version by remember { mutableStateOf("1.0") }
     var color by remember { mutableStateOf(palette[0]) }
     var icon by remember { mutableStateOf<ByteArray?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    if (importing) {
+        Form("GitHub'dan içe aktar", listOf("github.com/kullanici/depo" to ""), "Aktar", { importing = false }) { v ->
+            onClose()
+            act.background { Import.run(v[0]) }
+        }
+        return
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) act.attempt { icon = readIcon(act, uri) }
     }
@@ -257,6 +265,7 @@ private fun NewProject(next: Int, onClose: () -> Unit, onCreated: (Int) -> Unit)
                 }
             }
             Line(Icons.Rounded.Image, if (icon == null) "Galeriden ikon seç" else "İkon seçildi") { pick.launch("image/*") }
+            Line(Icons.Rounded.CloudDownload, "GitHub'dan içe aktar") { importing = true }
             Button({
                 act.attempt {
                     val p = Store.create(name, pkg, version, color)

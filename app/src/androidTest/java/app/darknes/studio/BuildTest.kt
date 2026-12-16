@@ -93,6 +93,13 @@ public class MainActivity extends Activity {
     }
 
     @Test
+    fun importedFromGitHub() {
+        val p = Import.run("https://github.com/darknesslord19/Sparky-browser")
+        assertEquals("com.darkness.sparkybrowser.studio", p.pkg)
+        build(p, "sparky.apk")
+    }
+
+    @Test
     fun errorsAreReported() {
         val p = Store.create("Hatali", "app.darknes.test3")
         val path = "java/app/darknes/test3/MainActivity.java"
