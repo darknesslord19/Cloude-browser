@@ -5,8 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.view.View
-import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -23,12 +21,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
-    private lateinit var robot: RobotView
+    private var askOverlayNow = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
-        LinkService.apply(this)
+        askOverlayNow.value = savedInstanceState == null && Prefs.robot.value && !Floating.allowed()
         setContent {
             StudioTheme {
                 val bar = MaterialTheme.colorScheme.background.toArgb()
@@ -41,68 +39,45 @@ class MainActivity : ComponentActivity() {
                         decorView.systemUiVisibility = if (dark) 0 else 0x2000 or 0x10
                     }
                 }
-                val showRobot = Prefs.robot.value
-                SideEffect { robot.visibility = if (showRobot) View.VISIBLE else View.GONE }
-                // Gezinme: "ana", "ayarlar", "p:<no>", "e:<no>:<satır>:<yol>"
+                // Gezinme: "ana", "p:<no>", "e:<no>:<satır>:<yol>"
                 var route by rememberSaveable { mutableStateOf("ana") }
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
                             val parts = route.split(":", limit = 4)
                             when (parts[0]) {
-                                "ayarlar" -> { BackHandler { route = "ana" }; SettingsScreen { route = "ana" } }
                                 "p" -> {
                                     val no = parts[1].toInt()
                                     BackHandler { route = "ana" }
                                     ProjectScreen(no, onBack = { route = "ana" }, onOpen = { path, line -> route = "e:$no:$line:$path" })
                                 }
                                 "e" -> EditorScreen(parts[1].toInt(), parts[3], parts[2].toInt()) { route = "p:${parts[1]}" }
-                                else -> HomeScreen(onOpen = { route = "p:$it" }, onSettings = { route = "ayarlar" })
+                                else -> HomeScreen(onOpen = { route = "p:$it" }, onSettings = { Ops.openSettings.value = true })
                             }
                         }
                         OpsStrip()
                     }
                 }
+                if (Ops.openSettings.value) SettingsDialog(this) { Ops.openSettings.value = false }
+                if (askOverlayNow.value) AlertDialog(
+                    onDismissRequest = { askOverlayNow.value = false },
+                    title = { Text("Robot ekranda yüzsün mü?") },
+                    text = { Text("Uygulama dışında da takip edebilmen için \"Diğer uygulamaların üzerinde göster\" iznini aç.") },
+                    confirmButton = { Button({ askOverlayNow.value = false; askOverlay() }) { Text("İzin ver") } },
+                    dismissButton = { TextButton({ askOverlayNow.value = false }) { Text("Sonra") } },
+                )
             }
         }
-        // Yüzen robot
-        robot = RobotView(this)
-        val d = resources.displayMetrics.density
-        val size = (92 * d).toInt()
-        addContentView(robot, FrameLayout.LayoutParams(size, size))
-        robot.x = Prefs.robotX.takeIf { it >= 0 } ?: (4 * d)
-        robot.y = Prefs.robotY.takeIf { it >= 0 } ?: (resources.displayMetrics.heightPixels - 250 * d)
-        robot.setHue(Prefs.hue)
-        Ops.robot = robot
     }
 
-    override fun onPause() {
-        if (robot.layoutParams.width > 0) { Prefs.robotX = robot.x; Prefs.robotY = robot.y }
-        super.onPause()
+    /** İzin ekranından dönünce robot hemen görünür. */
+    override fun onResume() {
+        super.onResume()
+        LinkService.apply(this)
     }
 
-    override fun onDestroy() {
-        if (Ops.robot === robot) Ops.robot = null
-        super.onDestroy()
-    }
-
-    /** Robotun kendi ayar penceresi (tam ekran). */
-    fun robotSettings() {
-        val small = robot.layoutParams.width
-        val x = robot.x
-        val y = robot.y
-        robot.visibility = View.VISIBLE
-        robot.x = 0f
-        robot.y = 0f
-        robot.layoutParams = robot.layoutParams.apply { width = -1; height = -1 }
-        robot.openSettings {
-            robot.post {
-                robot.layoutParams = robot.layoutParams.apply { width = small; height = small }
-                robot.x = x
-                robot.y = y
-                robot.visibility = if (Prefs.robot.value) View.VISIBLE else View.GONE
-            }
-        }
+    fun askOverlay() = attempt {
+        startActivity(Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:$packageName")))
     }
 
     fun toast(text: String) = runOnUiThread { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }

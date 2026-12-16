@@ -10,6 +10,8 @@ import java.net.URL
 object Tools {
     private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
 
+    private val writes = setOf("proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle")
+
     private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
 
     private val all = listOf(
@@ -72,8 +74,11 @@ object Tools {
         }
     }
 
-    fun run(name: String, args: JSONObject): String =
-        all.firstOrNull { it.name == name }?.run?.invoke(args) ?: error("Bilinmeyen araç: $name")
+    fun run(name: String, args: JSONObject): String {
+        check(Prefs.write || name !in writes) { "Yazma kapalı. Telefonda robot panelinden 'Yazma' açılmalı." }
+        Ops.record("Claude → " + name + args.optString("yol").let { if (it.isEmpty()) "" else " " + it.substringAfterLast('/') })
+        return all.firstOrNull { it.name == name }?.run?.invoke(args) ?: error("Bilinmeyen araç: $name")
+    }
 }
 
 /** Aktarıcı sunucudan iş çeker. */
@@ -91,7 +96,7 @@ object Link {
     }
 
     private fun show(s: String) {
-        android.os.Handler(android.os.Looper.getMainLooper()).post { status.value = s }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { if (status.value != s) { status.value = s; Floating.refresh() } }
     }
 
     private fun send(url: String, body: String): Int {

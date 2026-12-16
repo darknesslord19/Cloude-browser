@@ -1,0 +1,123 @@
+package app.darknes.studio
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+
+/** Geri düğmeli, ortada başlıklı pencere. */
+@Composable
+fun Sheet(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onDismissRequest = onBack) {
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(onBack, Modifier.size(44.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Geri") }
+                }
+                Text(title, Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(44.dp))
+            }
+            HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 8.dp))
+            Column(Modifier.verticalScroll(rememberScrollState()), content = content)
+        }
+    }
+}
+
+@Composable
+fun Line(icon: ImageVector, label: String, value: String = "", end: @Composable (() -> Unit)? = null, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp).heightIn(min = 56.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Icon(icon, null, Modifier.size(22.dp))
+    Text(label, Modifier.weight(1f).padding(horizontal = 16.dp))
+    if (end != null) end() else {
+        Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Caption(t: String) = Text(t, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp, 10.dp, 4.dp, 8.dp))
+
+@Composable
+fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
+    var page by remember { mutableStateOf("") }
+    var link by remember { mutableStateOf(Prefs.link) }
+    var hue by remember { mutableFloatStateOf(Prefs.hue.toFloat()) }
+    val titles = mapOf("" to "Ayarlar", "gorunum" to "Görünüm", "robot" to "Robot", "claude" to "Claude bağlantısı", "hakkinda" to "Hakkında")
+    Sheet(titles.getValue(page), { if (page.isEmpty()) onClose() else page = "" }) {
+        when (page) {
+            "" -> {
+                Line(Icons.Rounded.Palette, "Görünüm") { page = "gorunum" }
+                Line(Icons.Rounded.SmartToy, "Robot") { page = "robot" }
+                Line(Icons.Rounded.Link, "Claude bağlantısı", Link.status.value.substringBefore(':')) { page = "claude" }
+                Line(Icons.Rounded.SystemUpdate, "Güncelleme", BuildConfig.VERSION_NAME) { act.install { Installer.update(act) } }
+                Line(Icons.Rounded.Info, "Hakkında") { page = "hakkinda" }
+            }
+            "gorunum" -> {
+                Caption("Tema")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("koyu" to "Koyu", "açık" to "Açık", "sistem" to "Sistem").forEach { (id, name) ->
+                        val on = Prefs.theme.value == id
+                        Button({ Prefs.setTheme(id) }, Modifier.weight(1f), shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(0.dp),
+                            colors = if (on) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface)) { Text(name) }
+                    }
+                }
+                Caption("Buton rengi")
+                accents.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        row.forEach { c ->
+                            Box(Modifier.size(48.dp).background(Color(c), CircleShape)
+                                .border(if (Prefs.accent.value == c) 3.dp else 0.dp, if (Prefs.accent.value == c) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                                .clickable { Prefs.setAccent(c); Floating.refresh() })
+                        }
+                    }
+                }
+            }
+            "robot" -> {
+                Line(Icons.Rounded.SmartToy, "Yüzen robot", end = {
+                    Switch(Prefs.robot.value, { Prefs.setRobot(it); LinkService.apply(act) })
+                }) { Prefs.setRobot(!Prefs.robot.value); LinkService.apply(act) }
+                if (!Floating.allowed()) Line(Icons.Rounded.Layers, "Uygulama dışında yüzme", "İzin ver") { act.askOverlay() }
+                Caption("Robot rengi")
+                Slider(hue, { hue = it; Floating.robot?.setHue(it.toInt()) }, valueRange = 0f..359f, onValueChangeFinished = { Prefs.hue = hue.toInt() })
+                Line(Icons.Rounded.Visibility, "Göz şekli ve yazılar") {
+                    if (Floating.robot == null) act.toast("Önce robotu aç ve izni ver") else { onClose(); Floating.settings() }
+                }
+            }
+            "claude" -> {
+                Caption("Durum: " + Link.status.value)
+                OutlinedTextField(link, { link = it }, label = { Text("Bağlayıcı adresi") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                Spacer(Modifier.height(10.dp))
+                Button({ Prefs.link = link; Prefs.linkOn = true; LinkService.apply(act) }, Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.small) { Text("Bağlan") }
+                Line(Icons.Rounded.Edit, "Claude dosyalara yazabilsin", end = {
+                    var write by remember { mutableStateOf(Prefs.write) }
+                    Switch(write, { write = it; Prefs.write = it })
+                }) {}
+                Line(Icons.Rounded.BatteryChargingFull, "Arka planda çalışsın", "Pil izni") { act.askBattery() }
+            }
+            else -> Text("DarknesStudio ${BuildConfig.VERSION_NAME}\n\nJava + XML projelerini telefonda derler.\naapt2 · ecj · d8 · apksig", Modifier.padding(8.dp), lineHeight = 22.sp)
+        }
+    }
+}

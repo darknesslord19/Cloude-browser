@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -129,34 +130,36 @@ private fun Confirm(title: String, text: String, ok: String, onClose: () -> Unit
 
 @Composable
 fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
-    val act = activity()
     val rev = Store.revision.intValue
     val projects = remember(rev) { Store.projects() }
     var adding by remember { mutableStateOf(false) }
-    Scaffold(
-        topBar = {
-            Bar("DarknesStudio", "Projelerim · ${projects.size}") { IconButton(onSettings) { Icon(Icons.Rounded.Settings, "Ayarlar") } }
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton({ adding = true }, shape = MaterialTheme.shapes.medium,
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Yeni proje")
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("DarknesStudio", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Surface(onSettings, Modifier.size(44.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Settings, "Ayarlar", tint = MaterialTheme.colorScheme.primary) }
             }
-        },
-    ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize()) {
-            if (projects.isEmpty()) item { Empty(Icons.Rounded.RocketLaunch, "İlk projeni oluştur") }
-            items(projects, key = { it.no }) { p ->
-                Panel({ onOpen(p.no) }) {
-                    Badge(p)
-                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text("#${p.tag}  ${p.name}", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("v${p.version} · ${p.pkg}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (projects.isEmpty()) Empty(Icons.Rounded.Folder, "Henüz proje yok")
+            else LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(projects, key = { it.no }) { p ->
+                    Surface({ onOpen(p.no) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Badge(p, 48)
+                            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                Text(p.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("#${p.tag} · v${p.version}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Status(p.status)
+                        }
                     }
-                    Status(p.status)
                 }
             }
-            item { Spacer(Modifier.height(90.dp)) }
+        }
+        Button({ adding = true }, Modifier.fillMaxWidth().padding(20.dp, 6.dp, 20.dp, 14.dp).height(52.dp), shape = MaterialTheme.shapes.medium) {
+            Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Yeni proje", fontWeight = FontWeight.SemiBold)
         }
     }
     if (adding) NewProject((projects.maxOfOrNull { it.no } ?: 0) + 1, { adding = false }) { onOpen(it) }
@@ -175,27 +178,19 @@ private fun NewProject(next: Int, onClose: () -> Unit, onCreated: (Int) -> Unit)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) act.attempt { icon = readIcon(act, uri) }
     }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Yeni proje #%03d".format(next)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Uygulama adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(pkg, { pkg = it }, label = { Text("Paket adı (boş = otomatik)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(version, { version = it }, label = { Text("Sürüm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    palette.forEach { c ->
-                        Box(Modifier.size(40.dp).background(Color(c), MaterialTheme.shapes.medium)
-                            .border(if (color == c) 3.dp else 0.dp, if (color == c) MaterialTheme.colorScheme.onSurface else Color.Transparent, MaterialTheme.shapes.medium)
-                            .clickable { color = c })
-                    }
-                }
-                OutlinedButton({ pick.launch("image/*") }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Rounded.Image, null); Spacer(Modifier.width(8.dp)); Text(if (icon == null) "Galeriden ikon seç" else "İkon seçildi")
+    Sheet("Yeni proje #%03d".format(next), onClose) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(name, { name = it }, label = { Text("Uygulama adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(pkg, { pkg = it }, label = { Text("Paket adı (boş = otomatik)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(version, { version = it }, label = { Text("Sürüm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                palette.forEach { c ->
+                    Box(Modifier.size(44.dp).background(Color(c), CircleShape)
+                        .border(if (color == c) 3.dp else 0.dp, if (color == c) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                        .clickable { color = c })
                 }
             }
-        },
-        confirmButton = {
+            Line(Icons.Rounded.Image, if (icon == null) "Galeriden ikon seç" else "İkon seçildi") { pick.launch("image/*") }
             Button({
                 act.attempt {
                     val p = Store.create(name, pkg, version, color)
@@ -203,10 +198,9 @@ private fun NewProject(next: Int, onClose: () -> Unit, onCreated: (Int) -> Unit)
                     onClose()
                     onCreated(p.no)
                 }
-            }, shape = MaterialTheme.shapes.small) { Text("Oluştur") }
-        },
-        dismissButton = { TextButton(onClose) { Text("İptal") } },
-    )
+            }, Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.small) { Text("Oluştur") }
+        }
+    }
 }
 
 @Suppress("DEPRECATION")
@@ -439,47 +433,3 @@ private fun BuildPage(p: Project, onOpen: (String, Int) -> Unit, onInstall: () -
     }
 }
 
-@Composable
-fun SettingsScreen(onBack: () -> Unit) {
-    val act = activity()
-    var link by remember { mutableStateOf(Prefs.link) }
-    var show by remember { mutableStateOf(false) }
-    var hue by remember { mutableFloatStateOf(Prefs.hue.toFloat()) }
-
-    @Composable
-    fun Title(t: String) = Text(t, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 6.dp))
-
-    @Composable
-    fun Chips(options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (id, label) -> FilterChip(selected == id, { onPick(id) }, { Text(label) }, shape = MaterialTheme.shapes.small) }
-    }
-
-    Scaffold(topBar = { Bar("Ayarlar", "Sürüm ${BuildConfig.VERSION_NAME}", onBack) }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Title("Görünüm")
-            Chips(listOf("A" to "Studio (mor)", "B" to "Pro IDE (kehribar)"), Prefs.style.value) { Prefs.setStyle(it) }
-            Chips(listOf("koyu" to "Koyu", "açık" to "Açık", "sistem" to "Sistem"), Prefs.theme.value) { Prefs.setTheme(it) }
-            Title("Robot")
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Yüzen robot", Modifier.weight(1f))
-                Switch(Prefs.robot.value, { Prefs.setRobot(it) })
-            }
-            Text("Renk", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(hue, { hue = it; Ops.robot?.setHue(it.toInt()) }, valueRange = 0f..359f, onValueChangeFinished = { Prefs.hue = hue.toInt() })
-            OutlinedButton({ act.robotSettings() }, shape = MaterialTheme.shapes.small) { Text("Göz şekli ve yazılar") }
-            Title("Claude bağlantısı · ${Link.status.value}")
-            OutlinedTextField(link, { link = it }, label = { Text("Bağlayıcı adresi (boş = kapalı)") }, modifier = Modifier.fillMaxWidth(),
-                visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = { IconButton({ show = !show }) { Icon(if (show) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, "Göster") } })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ Prefs.link = link; LinkService.apply(act) }, shape = MaterialTheme.shapes.small) { Text("Bağlan") }
-                TextButton({ act.askBattery() }) { Text("Pil izni") }
-            }
-            Title("DarknesStudio")
-            OutlinedButton({ act.install { Installer.update(act) } }, shape = MaterialTheme.shapes.small) {
-                Icon(Icons.Rounded.SystemUpdate, null); Spacer(Modifier.width(8.dp)); Text("Son sürümü indir ve kur")
-            }
-            Spacer(Modifier.height(32.dp))
-        }
-    }
-}

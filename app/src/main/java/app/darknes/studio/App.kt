@@ -19,14 +19,20 @@ object Prefs {
     fun init(c: Context) {
         p = c.getSharedPreferences("studio", Context.MODE_PRIVATE)
         theme.value = p.getString("theme", "koyu")!!
-        style.value = p.getString("style", "A")!!
+        accent.value = p.getLong("accent", 0xFF8B7CFF)
         robot.value = p.getBoolean("robot", true)
     }
 
     fun setTheme(v: String) { theme.value = v; p.edit().putString("theme", v).apply() }
-    val style = mutableStateOf("A")
+    val accent = mutableStateOf(0xFF8B7CFF)
     val robot = mutableStateOf(true)
-    fun setStyle(v: String) { style.value = v; p.edit().putString("style", v).apply() }
+    fun setAccent(v: Long) { accent.value = v; p.edit().putLong("accent", v).apply() }
+    var linkOn: Boolean
+        get() = p.getBoolean("linkOn", true)
+        set(v) = p.edit().putBoolean("linkOn", v).apply()
+    var write: Boolean
+        get() = p.getBoolean("write", true)
+        set(v) = p.edit().putBoolean("write", v).apply()
     fun setRobot(v: Boolean) { robot.value = v; p.edit().putBoolean("robot", v).apply() }
     var hue: Int
         get() = p.getInt("hue", 0)
@@ -58,7 +64,7 @@ class App : Application() {
     }
 }
 
-/** Uygulama arka plandayken bağlantıyı canlı tutar. */
+/** Bağlantıyı ve yüzen robotu uygulama kapalıyken de canlı tutar. */
 class LinkService : Service() {
     private var wake: PowerManager.WakeLock? = null
 
@@ -66,17 +72,18 @@ class LinkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("link", "Claude bağlantısı", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel("link", "DarknesStudio", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         startForeground(1, Notification.Builder(this, "link").setContentTitle("DarknesStudio")
-            .setContentText("Claude bağlantısı açık").setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentText("Robot ve Claude bağlantısı çalışıyor").setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setOngoing(true).setContentIntent(open).build())
         if (wake == null) {
             wake = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "darknes:link").apply { setReferenceCounted(false); acquire() }
         }
-        Link.start(Prefs.link)
-        return START_NOT_STICKY
+        Link.start(address())
+        Floating.sync()
+        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -86,15 +93,14 @@ class LinkService : Service() {
     }
 
     companion object {
+        private fun address() = if (Prefs.linkOn && Prefs.link.startsWith("https://")) Prefs.link else ""
+
         fun apply(c: Context) {
             val i = Intent(c, LinkService::class.java)
-            if (Prefs.link.startsWith("https://")) {
-                Link.start(Prefs.link)
-                c.startForegroundService(i)
-            } else {
-                c.stopService(i)
-                Link.start("")
-            }
+            Link.start(address())
+            Floating.sync()
+            if (address().isNotEmpty() || (Prefs.robot.value && Floating.allowed())) c.startForegroundService(i)
+            else c.stopService(i)
         }
     }
 }

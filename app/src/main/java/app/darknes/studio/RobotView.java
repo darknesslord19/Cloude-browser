@@ -18,6 +18,19 @@ public class RobotView extends FrameLayout {
     private boolean ready = false;
     private String pending = "";
     private Runnable onSettingsClosed;
+    private Mover mover;
+
+    /** Robot ayri bir pencerede yuzerken pencereyi tasiyan taraf. */
+    public interface Mover {
+        int x();
+        int y();
+        void move(int x, int y);
+        void dropped();
+    }
+
+    public void setMover(Mover m) {
+        mover = m;
+    }
 
     public RobotView(Context context) {
         super(context);
@@ -57,25 +70,28 @@ public class RobotView extends FrameLayout {
                     case MotionEvent.ACTION_DOWN:
                         downX = e.getRawX();
                         downY = e.getRawY();
-                        startX = getX();
-                        startY = getY();
+                        startX = mover != null ? mover.x() : getX();
+                        startY = mover != null ? mover.y() : getY();
                         moved = false;
-                        getParent().requestDisallowInterceptTouchEvent(true);
+                        if (mover == null) getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = e.getRawX() - downX;
                         float dy = e.getRawY() - downY;
                         if (Math.hypot(dx, dy) > slop) moved = true;
                         if (moved) {
-                            setX(startX + dx);
-                            setY(startY + dy);
+                            if (mover != null) mover.move((int) (startX + dx), (int) (startY + dy));
+                            else {
+                                setX(startX + dx);
+                                setY(startY + dy);
+                            }
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
                         if (!moved) {
                             run("document.getElementById('gbot').click()");
-                            performClick();
-                        }
+                            RobotView.this.performClick();
+                        } else if (mover != null) mover.dropped();
                         return true;
                 }
                 return false;
