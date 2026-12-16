@@ -5,10 +5,11 @@ mkdir -p shots
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb logcat -c
+adb shell settings put global hide_error_dialogs 1
 adb shell am instrument -w -e notClass app.darknes.studio.LinuxTest app.darknes.studio.test/androidx.test.runner.AndroidJUnitRunner | tee test.txt
 adb logcat -d -s AndroidRuntime:E | tail -60
 grep -q "^OK (7 tests)" test.txt || exit 1
-for t in kizil kizil-ayar altin altin-ayar koyu koyu-ayar; do
+for t in kizil kizil-ayar altin altin-ayar koyu koyu-ayar gorunum hakkinda; do
   adb pull /sdcard/Android/data/app.darknes.studio/files/tema-$t.png shots/tema-$t.png && base64 -w 4000 shots/tema-$t.png | sed "s/^/B64 tema-$t /"
 done
 for pair in plain:app.darknes.test1 libs:app.darknes.test2 media:app.darknes.test4; do

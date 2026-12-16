@@ -32,6 +32,17 @@ class UiTest {
                 instrumentation.runOnMainSync { Ops.openSettings.value = false }
             }
         }
-        instrumentation.runOnMainSync { Prefs.setTheme(old); Link.status.value = "Kapalı" }
+        // Görünüm ve Hakkında sayfaları
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.recreate()
+            listOf("gorunum", "hakkinda").forEach { page ->
+                instrumentation.runOnMainSync { Prefs.setTheme("altın"); settingsStart = page; Ops.openSettings.value = true }
+                Thread.sleep(4000)
+                shot("tema-$page")
+                instrumentation.runOnMainSync { Ops.openSettings.value = false }
+                Thread.sleep(500)
+            }
+        }
+        instrumentation.runOnMainSync { settingsStart = ""; Prefs.setTheme(old); Link.status.value = "Kapalı" }
     }
 }

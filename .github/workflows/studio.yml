@@ -77,5 +77,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk DarknesStudio.apk
+          echo ${{ github.run_number }} > surum.txt
           gh release delete darknesstudio --yes --cleanup-tag || true
-          gh release create darknesstudio DarknesStudio.apk native-darknesslord19-termuxxx.zip --target "$GITHUB_SHA" --latest=false --title "DarknesStudio" --notes "Otomatik derlenen sürüm"
+          gh release create darknesstudio DarknesStudio.apk native-darknesslord19-termuxxx.zip surum.txt --target "$GITHUB_SHA" --latest=false --title "DarknesStudio" --notes "Otomatik derlenen sürüm"

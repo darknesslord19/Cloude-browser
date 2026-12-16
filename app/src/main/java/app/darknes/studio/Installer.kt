@@ -30,11 +30,22 @@ object Installer {
         Ops.note("Kurulum ekranı açıldı")
     }
 
+    private const val RELEASE = "https://github.com/darknesslord19/Cloude-browser/releases/download/darknesstudio/"
+
+    /** Yayındaki son sürümün numarası. */
+    fun latest(): Int {
+        val c = URL(RELEASE + "surum.txt").openConnection()
+        c.connectTimeout = 15000
+        c.readTimeout = 15000
+        c.useCaches = false
+        return c.getInputStream().use { it.readBytes().decodeToString().trim().toInt() }
+    }
+
     /** DarknesStudio'nun son sürümü. */
     fun update(c: Context) {
         Ops.step("Yeni sürüm indiriliyor")
         val f = File(c.cacheDir, "studio.apk")
-        URL("https://github.com/darknesslord19/Cloude-browser/releases/download/darknesstudio/DarknesStudio.apk")
+        URL(RELEASE + "DarknesStudio.apk")
             .openStream().use { i -> f.outputStream().use(i::copyTo) }
         Ops.done("İndirildi")
         install(c, f)

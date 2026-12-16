@@ -65,12 +65,28 @@ fun Line(icon: ImageVector, label: String, value: String = "", end: @Composable 
 @Composable
 private fun Caption(t: String) = Text(t, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp, 10.dp, 4.dp, 8.dp))
 
+/** Ayarların açılacağı sayfa; normalde ana liste. */
+var settingsStart = ""
+
 @Composable
 fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
-    var page by remember { mutableStateOf("") }
+    var page by remember { mutableStateOf(settingsStart) }
+    var update by remember { mutableStateOf("") }
+    var newer by remember { mutableIntStateOf(0) }
     var link by remember { mutableStateOf(Prefs.link) }
     var hue by remember { mutableFloatStateOf(Prefs.hue.toFloat()) }
     val titles = mapOf("" to "Ayarlar", "gorunum" to "Görünüm", "robot" to "Robot", "claude" to "Claude bağlantısı", "hakkinda" to "Hakkında", "izin" to "İzinler")
+    if (page == "hakkinda") {
+        About { page = "" }
+        return
+    }
+    if (newer > 0) AlertDialog(
+        onDismissRequest = { newer = 0 },
+        title = { Text("Yeni sürüm var") },
+        text = { Text("Yüklü: ${BuildConfig.VERSION_NAME}\nYeni: 2.0.$newer\n\nİndirilsin mi?") },
+        confirmButton = { Button({ newer = 0; act.install { Installer.update(act) } }, shape = MaterialTheme.shapes.small) { Text("İndir ve kur") } },
+        dismissButton = { TextButton({ newer = 0 }) { Text("Sonra") } },
+    )
     Sheet(titles.getValue(page), { if (page.isEmpty()) onClose() else page = "" }) {
         when (page) {
             "" -> {
@@ -78,7 +94,17 @@ fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
                 Line(Icons.Rounded.SmartToy, "Robot") { page = "robot" }
                 Line(Icons.Rounded.Security, "İzinler", if (Accesses.missing()) "Eksik var" else "Tamam") { page = "izin" }
                 Line(Icons.Rounded.Link, "Claude bağlantısı", Link.status.value.substringBefore(':')) { page = "claude" }
-                Line(Icons.Rounded.SystemUpdate, "Güncelleme", BuildConfig.VERSION_NAME) { act.install { Installer.update(act) } }
+                Line(Icons.Rounded.SystemUpdate, "Güncelleme", update.ifEmpty { BuildConfig.VERSION_NAME }) {
+                    update = "Kontrol ediliyor…"
+                    act.background {
+                        val latest = runCatching { Installer.latest() }.getOrNull()
+                        when {
+                            latest == null -> { update = BuildConfig.VERSION_NAME; act.toast("Sürüm kontrol edilemedi, internete bak") }
+                            latest > BuildConfig.VERSION_CODE -> { update = "Yeni: 2.0.$latest"; newer = latest }
+                            else -> { update = "Güncel · ${BuildConfig.VERSION_NAME}"; act.toast("Uygulama güncel (${BuildConfig.VERSION_NAME})") }
+                        }
+                    }
+                }
                 Line(Icons.Rounded.Info, "Hakkında") { page = "hakkinda" }
             }
             "izin" -> AccessList(act)
@@ -136,7 +162,6 @@ fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
                 }) {}
                 Line(Icons.Rounded.BatteryChargingFull, "Arka planda çalışsın", "Pil izni") { act.askBattery() }
             }
-            else -> Text("DarknesStudio ${BuildConfig.VERSION_NAME}\n\nJava + XML projelerini telefonda derler.\naapt2 · ecj · d8 · apksig", Modifier.padding(8.dp), lineHeight = 22.sp)
         }
     }
 }
