@@ -53,7 +53,7 @@ jobs:
             mkdir -p app/src/main/jniLibs/$abi
             curl -fsSL $base/aapt2-$abi -o app/src/main/jniLibs/$abi/libaapt2.so
           done
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" > /dev/null
       - run: gradle assembleDebug assembleDebugAndroidTest --no-daemon -PbuildNumber=${{ github.run_number }}
       - name: Emülatör hızlandırma
         run: |

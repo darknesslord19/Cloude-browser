@@ -46,6 +46,8 @@ val studioAssets = tasks.register<Copy>("studioAssets") {
     from(bundled) { into("libs") }
     val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
     from("$sdk/platforms/android-34/android.jar")
+    // Java derleme için yeni API'ler; aapt2 ise okuyabildiği 34'ü kullanmayı sürdürür
+    from("$sdk/platforms/android-36/android.jar") { rename { "android-compile.jar" } }
     from("$sdk/build-tools/34.0.0/core-lambda-stubs.jar") { rename { "lambda-stubs.jar" } }
     into(layout.buildDirectory.dir("studio-assets"))
 }

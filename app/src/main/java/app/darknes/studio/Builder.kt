@@ -101,7 +101,7 @@ object Builder {
         val stamp = File(dir, "stamp")
         val version = c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime.toString()
         if (!stamp.exists() || stamp.readText() != version) {
-            listOf("android.jar", "lambda-stubs.jar", "debug.keystore").forEach { name ->
+            listOf("android.jar", "android-compile.jar", "lambda-stubs.jar", "debug.keystore").forEach { name ->
                 c.assets.open(name).use { i -> File(dir, name).outputStream().use(i::copyTo) }
             }
             stamp.writeText(version)
@@ -124,6 +124,7 @@ object Builder {
     private fun compile(no: Int, p: Project, log: StringBuilder, found: MutableList<Problem>, step: (Int) -> Unit) {
         val tools = tools()
         val androidJar = File(tools, "android.jar")
+        val compileJar = File(tools, "android-compile.jar")
         val stubs = File(tools, "lambda-stubs.jar")
         val src = Store.src(no).canonicalFile
         require(File(src, "AndroidManifest.xml").isFile) { "AndroidManifest.xml yok" }
@@ -190,7 +191,7 @@ object Builder {
         val out = StringWriter()
         val writer = PrintWriter(out)
         val args = mutableListOf("-1.8", "-nowarn", "-proceedOnError:Fatal", "-proc:none", "-encoding", "utf-8",
-            "-bootclasspath", androidJar.path + File.pathSeparator + stubs.path, "-d", classes.path)
+            "-bootclasspath", compileJar.path + File.pathSeparator + stubs.path, "-d", classes.path)
         args.remove("-proceedOnError:Fatal")
         if (jars.isNotEmpty()) args += listOf("-classpath", jars.joinToString(File.pathSeparator) { it.path })
         val ok = Ecj(writer, writer, false, null, null).compile((args + sources).toTypedArray())
@@ -204,10 +205,10 @@ object Builder {
 
         // 3: dex
         step(3)
-        val libraryDex = jars.flatMap { preDex(it, androidJar, stubs, jars) }
+        val libraryDex = jars.flatMap { preDex(it, compileJar, stubs, jars) }
         val dex = File(work, "dex").apply { mkdirs() }
         val program = classes.walkTopDown().filter { it.extension == "class" }.map { it.toPath() }.toList()
-        d8(program + libraryDex.map { it.toPath() }, listOf(androidJar, stubs) + jars, dex, false)
+        d8(program + libraryDex.map { it.toPath() }, listOf(compileJar, stubs) + jars, dex, false)
 
         // 4: paketleme
         step(4)

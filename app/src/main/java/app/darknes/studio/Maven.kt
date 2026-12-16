@@ -76,15 +76,33 @@ object Maven {
         all.forEach { f ->
             val stem = f.name.substringBeforeLast('.')
             val cut = Regex("-(?=\\d)").findAll(stem).lastOrNull()?.range?.first ?: stem.length
-            val key = stem.substring(0, cut)
+            val artifact = stem.substring(0, cut)
             val version = stem.substring(cut).removePrefix("-")
+            // Ad tek başına yetmez: androidx "core" ile markwon "core" ayrı kütüphanelerdir
+            val key = identity(f, artifact)
             if (key !in picked || newer(version, versions.getValue(key))) { picked[key] = f; versions[key] = version }
         }
         // kotlin-stdlib 1.8+ jdk7/jdk8 paketlerini içinde taşır
-        if (versions["kotlin-stdlib"]?.let { newer(it, "1.8") } == true) { picked.remove("kotlin-stdlib-jdk7"); picked.remove("kotlin-stdlib-jdk8") }
+        if (versions["org.jetbrains.kotlin:kotlin-stdlib"]?.let { newer(it, "1.8") } == true) { picked.remove("org.jetbrains.kotlin:kotlin-stdlib-jdk7"); picked.remove("org.jetbrains.kotlin:kotlin-stdlib-jdk8") }
         // Guava, ListenableFuture sınıfını zaten içerir; ayrı paketi kalırsa d8 "defined multiple times" der
-        if ("guava" in picked) picked.remove("listenablefuture")
+        if ("com.google.guava:guava" in picked) picked.remove("com.google.guava:listenablefuture")
         return picked.values.toList()
+    }
+
+    /** APK ile gelen jar'ların grup adları; indirilenlerle aynı kütüphane sayılsın diye. */
+    private val bundledGroups = mapOf(
+        "gson" to "com.google.code.gson", "jsoup" to "org.jsoup", "okhttp" to "com.squareup.okhttp3",
+        "okio" to "com.squareup.okio", "kotlin-stdlib" to "org.jetbrains.kotlin", "annotations" to "org.jetbrains",
+        "core" to "com.google.zxing", "nanohttpd" to "org.nanohttpd",
+    )
+
+    private fun identity(f: File, artifact: String): String {
+        val downloaded = File(root(), "repo").path + File.separator
+        val name = artifact.removeSuffix("-jvm")
+        val group = if (f.path.startsWith(downloaded))
+            f.parentFile!!.parentFile!!.parentFile!!.path.removePrefix(downloaded).replace(File.separatorChar, '.')
+        else bundledGroups[name].orEmpty()
+        return "$group:$name"
     }
 
     private val small = mapOf(
