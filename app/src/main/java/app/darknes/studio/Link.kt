@@ -35,7 +35,7 @@ object Tools {
         Tool("dosya_oku", "Projeden bir dosya okur.", listOf("no", "yol")) { Store.read(it.no(), it.getString("yol")) },
         Tool("dosya_yaz", "Dosyayı oluşturur ya da tamamen değiştirir. Eski hali geçmişte saklanır.", listOf("no", "yol", "icerik")) {
             Store.write(it.no(), it.getString("yol"), it.getString("icerik"), "Claude")
-            Ops.note("Claude yazdı: " + it.getString("yol").substringAfterLast('/')); "Kaydedildi"
+            Ops.stage(0); Ops.note("Claude yazdı: " + it.getString("yol").substringAfterLast('/')); "Kaydedildi"
         },
         Tool("dosya_duzenle", "Dosyada tek geçen bir metni yenisiyle değiştirir (kes/yapıştır).", listOf("no", "yol", "eski", "yeni")) {
             val text = Store.read(it.no(), it.getString("yol"))
@@ -44,11 +44,11 @@ object Tools {
             require(old.isNotEmpty() && first >= 0) { "Eski metin bulunamadı" }
             require(text.indexOf(old, first + 1) < 0) { "Eski metin birden çok yerde geçiyor" }
             Store.write(it.no(), it.getString("yol"), text.replace(old, it.getString("yeni")), "Claude")
-            Ops.note("Claude düzeltti: " + it.getString("yol").substringAfterLast('/')); "Düzeltildi"
+            Ops.stage(0); Ops.note("Claude düzeltti: " + it.getString("yol").substringAfterLast('/')); "Düzeltildi"
         },
         Tool("dosya_sil", "Projeden bir dosya siler. Geçmişten geri alınabilir.", listOf("no", "yol")) {
             Store.remove(it.no(), it.getString("yol"), "Claude")
-            Ops.note("Claude sildi: " + it.getString("yol").substringAfterLast('/')); "Silindi"
+            Ops.stage(0); Ops.note("Claude sildi: " + it.getString("yol").substringAfterLast('/')); "Silindi"
         },
         Tool("kutuphane_listele", "Hazır kütüphane kataloğunu ve projeye ekli olanları gösterir.", listOf("no")) {
             val p = Store.get(it.no()) ?: error("Proje yok")
@@ -56,7 +56,7 @@ object Tools {
                 Maven.catalog.joinToString("\n") { l -> "${l.coordinate} - ${l.about} [${if (Maven.ready(l.coordinate)) "hazır" else "indirilmedi"}]" }
         },
         Tool("kutuphane_ekle", "Projeye kütüphane ekler (grup:ad:sürüm). Gerekirse derlemede indirilir.", listOf("no", "kutuphane")) {
-            Store.addLibrary(it.no(), it.getString("kutuphane")); Ops.note("Claude kütüphane ekledi"); "Eklendi"
+            Store.addLibrary(it.no(), it.getString("kutuphane")); Ops.stage(0); Ops.note("Claude kütüphane ekledi"); "Eklendi"
         },
         Tool("derle", "Projeyi telefonda derlemeye başlar. Sonucu derleme_durumu ile sorgula.", listOf("no")) { Builder.start(it.no()) },
         Tool("kur", "Derlenen APK'nın kurulum ekranını telefonda açar. Kullanıcı 'Yükle'ye basar.", listOf("no")) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -106,7 +108,7 @@ object Floating {
     private fun openPanel() {
         drawer = false
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val at = params(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT)
+        val at = params(dp(310), ViewGroup.LayoutParams.WRAP_CONTENT)
         panel = box
         panelAt = at
         fill()
@@ -130,9 +132,9 @@ object Floating {
         val at = panelAt ?: return
         val r = robotAt ?: return
         val screen = context.resources.displayMetrics
-        box.measure(View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        box.measure(View.MeasureSpec.makeMeasureSpec(dp(310), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val height = box.measuredHeight
-        at.x = (r.x + dp(46) - dp(150)).coerceIn(dp(8), maxOf(dp(8), screen.widthPixels - dp(308)))
+        at.x = (r.x + dp(46) - dp(155)).coerceIn(dp(8), maxOf(dp(8), screen.widthPixels - dp(318)))
         // Altta yer yoksa robotun üstünde açılır
         at.y = if (r.y + dp(92) + height < screen.heightPixels) r.y + dp(92) else maxOf(0, r.y - height)
         wm.updateViewLayout(box, at)
@@ -155,61 +157,115 @@ object Floating {
         setTextColor(color)
     }
 
-    private fun button(t: String, color: Int, action: () -> Unit) = label(t, 14f, color).apply {
+    private fun icon(res: Int, color: Int, size: Int) = ImageView(context).apply {
+        setImageResource(res)
+        setColorFilter(color)
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+
+    private fun button(res: Int, t: String, color: Int, action: () -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.CENTER
-        background = shape(0xFF17171C.toInt(), 12, 0xFF34343E.toInt())
+        background = shape(0xFF1B1F27.toInt(), 12, 0xFF242A34.toInt())
+        isClickable = true
+        contentDescription = t
         setOnClickListener { action() }
+        addView(icon(res, color, 16))
+        addView(label(t, 13f, color).apply { maxLines = 1; setPadding(dp(8), 0, 0, 0) })
+    }
+
+    /** Kodlanıyor → Derleniyor → Hazır kutusu. */
+    private fun steps(accent: Int): View {
+        val ok = 0xFF3DDC97.toInt()
+        val muted = 0xFF8B94A6.toInt()
+        val line = 0xFF242A34.toInt()
+        val at = Ops.stage
+        val box = LinearLayout(context).apply {
+            background = shape(0xFF0C0E12.toInt(), 14, line)
+            setPadding(dp(4), dp(12), dp(4), dp(10))
+        }
+        listOf(R.drawable.ic_p_code to "Kodlanıyor", R.drawable.ic_p_gear to "Derleniyor", R.drawable.ic_p_check to "Hazır").forEachIndexed { i, step ->
+            val done = at >= 0 && (i < at || at == 2)
+            val current = i == at && at < 2
+            val active = if (current && Ops.failed) 0xFFFF7369.toInt() else accent
+            val color = if (done) ok else if (current) active else muted
+            if (i > 0) box.addView(View(context).apply { setBackgroundColor(if (at >= i) ok else line) },
+                LinearLayout.LayoutParams(0, dp(2), 1f).apply { topMargin = dp(19) })
+            val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val circle = LinearLayout(context).apply {
+                gravity = Gravity.CENTER
+                background = shape(if (done || current) (color and 0x00FFFFFF) or 0x26000000 else 0xFF1B1F27.toInt(), 20,
+                    if (done || current) color else line)
+                addView(icon(step.first, color, 19))
+            }
+            column.addView(circle, LinearLayout.LayoutParams(dp(40), dp(40)))
+            column.addView(label(step.second, 11f, if (done || current) 0xFFEDF0F5.toInt() else muted).apply { setPadding(0, dp(6), 0, 0) })
+            box.addView(column, LinearLayout.LayoutParams(dp(74), -2))
+        }
+        return box
     }
 
     private fun fill() {
         val box = panel ?: return
-        val text = 0xFFF2F2F4.toInt()
-        val muted = 0xFFA0A0AB.toInt()
-        val red = 0xFFFF7369.toInt()
+        val text = 0xFFEDF0F5.toInt()
+        val muted = 0xFF8B94A6.toInt()
+        val red = 0xFFFF7A70.toInt()
+        val ok = 0xFF3DDC97.toInt()
         val accent = Prefs.accent.value.toInt()
         val connected = Link.status.value == "Bağlı"
         box.removeAllViews()
-        box.background = shape(0xF21B1B20.toInt(), 18, accent)
+        box.background = shape(0xFA14171D.toInt(), 18, 0xFF242A34.toInt())
         box.setPadding(dp(14), dp(14), dp(14), dp(14))
+
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label((if (connected) "● " else "○ ") + "Claude: " + Link.status.value, 16f, if (connected) 0xFF4ADE9A.toInt() else muted),
+        header.addView(label("●", 10f, if (connected) ok else muted).apply { setPadding(0, 0, dp(8), 0) })
+        header.addView(label(if (connected) "Claude bağlı" else "Claude: " + Link.status.value, 15f, text).apply { setTypeface(null, Typeface.BOLD) },
             LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(button(if (drawer) "⌃" else "⌄", accent) {
-            drawer = !drawer
-            refresh()
-        }.apply { textSize = 18f; contentDescription = "Menü" }, LinearLayout.LayoutParams(dp(44), dp(36)))
+        val arrow = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            background = shape(0xFF1B1F27.toInt(), 10, 0xFF242A34.toInt())
+            isClickable = true
+            contentDescription = "Menü"
+            setOnClickListener { drawer = !drawer; refresh() }
+            addView(icon(if (drawer) R.drawable.ic_p_up else R.drawable.ic_p_down, accent, 20))
+        }
+        header.addView(arrow, LinearLayout.LayoutParams(dp(44), dp(36)))
         box.addView(header)
+        box.addView(steps(accent), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
         val entries = Ops.log.toList()
-        val log = label(if (entries.isEmpty()) "Henüz işlem yok. Claude bir şey yaptığında burada görünür." else entries.joinToString("\n"), 13f, muted)
-        box.addView(ScrollView(context).apply { addView(log) }, LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(8) })
-        fun row(vararg buttons: View, into: LinearLayout = box) = LinearLayout(context).also { r ->
+        val log = label(if (entries.isEmpty()) "Henüz işlem yok." else entries.joinToString("\n"), 12f, muted)
+        box.addView(ScrollView(context).apply { addView(log) }, LinearLayout.LayoutParams(-1, dp(68)).apply { topMargin = dp(10) })
+
+        fun row(into: LinearLayout, vararg buttons: View) = LinearLayout(context).also { r ->
             buttons.forEachIndexed { i, b -> r.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) leftMargin = dp(8) }) }
             into.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         val waiting = Store.get(Ops.pending.value)
-        if (waiting != null) row(button("Onayla ve kur: " + waiting.name, accent) { closePanel(); Installer.confirm(waiting.no) })
-        // Çekmece: düğmeler yalnız ok ikonuna basılınca görünür
-        val tray = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        row(button(if (Prefs.linkOn) "Bağlantıyı kes" else "Bağlan", if (Prefs.linkOn) red else accent) {
-            Prefs.linkOn = !Prefs.linkOn
-            LinkService.apply(context)
-            refresh()
-        }, button(if (Prefs.write) "Yazma: açık" else "Yazma: kapalı", if (Prefs.write) accent else muted) {
-            Prefs.write = !Prefs.write
-            refresh()
-        }, into = tray)
-        row(button("Ayar ekranı", text) {
-            closePanel()
-            Ops.openSettings.value = true
-            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        }, button("Robotu kapat", red) {
-            Prefs.setRobot(false)
-            LinkService.apply(context)
-        }, into = tray)
-        if (drawer) box.addView(tray, LinearLayout.LayoutParams(-1, -2))
+        if (waiting != null) row(box, button(R.drawable.ic_p_install, "Onayla ve kur: " + waiting.name, accent) { closePanel(); Installer.confirm(waiting.no) })
+        if (drawer) {
+            row(box, button(R.drawable.ic_p_link, if (Prefs.linkOn) "Bağlantıyı kes" else "Bağlan", if (Prefs.linkOn) red else accent) {
+                Prefs.linkOn = !Prefs.linkOn
+                LinkService.apply(context)
+                refresh()
+            }, button(R.drawable.ic_p_pen, if (Prefs.write) "Yazma açık" else "Yazma kapalı", if (Prefs.write) accent else muted) {
+                Prefs.write = !Prefs.write
+                refresh()
+            })
+            row(box, button(R.drawable.ic_p_tune, "Ayar ekranı", text) {
+                closePanel()
+                Ops.openSettings.value = true
+                context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }, button(R.drawable.ic_p_close, "Robotu kapat", red) {
+                Prefs.setRobot(false)
+                LinkService.apply(context)
+            })
+        }
+
         // En altta son durum
-        val status = if (waiting != null && !Ops.busy.value) "Derleme bitti, operasyon başarılı\nKurulum için onay istiyorum" else Ops.text.value
-        val good = status.contains("başarılı")
-        box.addView(label(status, 14f, if (good) 0xFF4ADE9A.toInt() else text), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        box.addView(View(context).apply { setBackgroundColor(0xFF242A34.toInt()) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12) })
+        val ready = waiting != null && !Ops.busy.value
+        val status = if (ready) "Derleme bitti, operasyon başarılı\nKurulum için onay istiyorum" else Ops.text.value
+        val color = if (ready || status.contains("başarılı")) ok else if (Ops.failed) red else if (Ops.busy.value) accent else text
+        box.addView(label(status, 13f, color), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
 }

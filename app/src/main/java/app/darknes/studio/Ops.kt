@@ -15,6 +15,15 @@ object Ops {
     val openSettings = mutableStateOf(false)
     /** Kurulum onayı bekleyen proje (0 = yok). */
     val pending = mutableStateOf(0)
+    /** Robot menüsündeki 3 adım: -1 boşta, 0 kodlanıyor, 1 derleniyor, 2 hazır. */
+    @Volatile var stage = -1
+    @Volatile var failed = false
+
+    fun stage(value: Int, bad: Boolean = false) {
+        stage = value
+        failed = bad
+        Floating.refresh()
+    }
     /** En yeni işlem en üstte. Sadece ana iş parçacığında değişir. */
     val log = ArrayDeque<String>()
     private val main = Handler(Looper.getMainLooper())

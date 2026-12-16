@@ -8,6 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,29 +72,6 @@ private fun Panel(onClick: (() -> Unit)? = null, content: @Composable RowScope.(
 }
 
 @Composable
-private fun Badge(p: Project, size: Int = 46) {
-    val rev = Store.revision.intValue
-    val image = remember(rev, p.no) {
-        val f = java.io.File(Store.src(p.no), "res/drawable/ic_launcher.png")
-        if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() else null
-    }
-    Box(Modifier.size(size.dp).background(Color(p.color), MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
-        if (image != null) Image(image, null, Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium))
-        else Text(p.symbol, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size / 2.4).sp)
-    }
-}
-
-@Composable
-private fun Status(s: String) {
-    val color = when (s) {
-        "Başarılı" -> MaterialTheme.colorScheme.secondary
-        "Hata" -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Text(s, color = color, fontSize = 12.sp, modifier = Modifier.border(1.dp, color, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 2.dp))
-}
-
-@Composable
 private fun Empty(icon: ImageVector, text: String) = Column(
     Modifier.fillMaxWidth().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
@@ -128,37 +108,110 @@ private fun Confirm(title: String, text: String, ok: String, onClose: () -> Unit
     dismissButton = { TextButton(onClose) { Text("İptal") } },
 )
 
+/** Kurulabilir APK varsa gerçek uygulama ikonunu, yoksa renk geçişli simgeyi gösterir. */
+@Composable
+private fun AppIcon(p: Project, size: Int) {
+    val context = LocalContext.current
+    val rev = Store.revision.intValue
+    val image = remember(rev, p.no) {
+        val png = java.io.File(Store.src(p.no), "res/drawable/ic_launcher.png")
+        if (png.exists()) android.graphics.BitmapFactory.decodeFile(png.path)?.asImageBitmap()
+        else runCatching {
+            val apk = Store.apk(p.no)
+            val info = context.packageManager.getPackageArchiveInfo(apk.path, 0)!!.applicationInfo!!
+            info.sourceDir = apk.path
+            info.publicSourceDir = apk.path
+            val drawable = info.loadIcon(context.packageManager)
+            val bitmap = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, 192, 192)
+            drawable.draw(android.graphics.Canvas(bitmap))
+            bitmap.asImageBitmap()
+        }.getOrNull()
+    }
+    val shape = RoundedCornerShape((size / 3.6).dp)
+    val base = Color(p.color)
+    Box(Modifier.size(size.dp).clip(shape).background(Brush.linearGradient(listOf(base, lerp(base, Color(0xFF2F7BEA), 0.6f)))), contentAlignment = Alignment.Center) {
+        if (image != null) Image(image, null, Modifier.fillMaxSize())
+        else Text(p.symbol, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size / 2.4).sp)
+    }
+}
+
+@Composable
+private fun statusColor(status: String) = when (status) {
+    "Başarılı" -> MaterialTheme.colorScheme.secondary
+    "Hata" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@Composable
+private fun Dot(color: Color) = Box(Modifier.size(6.dp).background(color, CircleShape))
+
+@Composable
+private fun SquareButton(icon: ImageVector, label: String, onClick: () -> Unit) = Surface(
+    onClick, Modifier.size(44.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+) {
+    Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(20.dp)) }
+}
+
+private fun megabytes(f: java.io.File) = if (f.exists()) " · %.1f MB".format(Locale("tr"), f.length() / 1048576.0) else ""
+
 @Composable
 fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
     val rev = Store.revision.intValue
-    val projects = remember(rev) { Store.projects() }
+    val projects = remember(rev) { Store.projects().sortedByDescending { Store.apk(it.no).lastModified() } }
     var adding by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = projects.filter { it.name.contains(query, true) || it.pkg.contains(query, true) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("DarknesStudio", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Surface(onSettings, Modifier.size(44.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Settings, "Ayarlar", tint = MaterialTheme.colorScheme.primary) }
+            Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(Color(0xFF2F7BEA), Color(0xFF6A55E8))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Code, null, Modifier.size(22.dp), Color.White)
             }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("DarknesStudio", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Telefonda Android stüdyosu", fontSize = 12.sp, color = muted)
+            }
+            SquareButton(Icons.Rounded.Tune, "Ayarlar", onSettings)
+        }
+        TextField(
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp), singleLine = true,
+            placeholder = { Text("Projelerde ara", color = muted) }, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) },
+            shape = RoundedCornerShape(14.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            ),
+        )
+        Row(Modifier.fillMaxWidth().padding(20.dp, 16.dp, 20.dp, 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Projeler  ${shown.size}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Son derlenen", fontSize = 13.sp, color = muted)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (projects.isEmpty()) Empty(Icons.Rounded.Folder, "Henüz proje yok")
-            else LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(projects, key = { it.no }) { p ->
-                    Surface({ onOpen(p.no) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+            else LazyColumn(contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(shown, key = { it.no }) { p ->
+                    Surface({ onOpen(p.no) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Badge(p, 48)
+                        Column {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AppIcon(p, 52)
                                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                                    Text(p.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("#${p.tag} · v${p.version}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(p.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(p.pkg, fontSize = 12.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Status(p.status)
+                                Icon(Icons.Rounded.ChevronRight, null, tint = muted)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            Row(Modifier.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Dot(statusColor(p.status))
+                                Text(p.status, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = statusColor(p.status))
+                                Text("#${p.tag} · v${p.version}" + megabytes(Store.apk(p.no)), fontSize = 12.sp, color = muted)
                             }
                             // Sonuç yazısı robot menüsünde görünür; robot yoksa onay düğmesi burada kalır
                             if (p.status == "Başarılı" && Ops.pending.value == p.no && Floating.robot == null) {
-                                Text("Kurulum için onay istiyorum", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-                                Button({ runCatching { Installer.confirm(p.no) } }, Modifier.fillMaxWidth().padding(top = 8.dp), shape = MaterialTheme.shapes.small) {
+                                Button({ runCatching { Installer.confirm(p.no) } }, Modifier.fillMaxWidth().padding(14.dp, 0.dp, 14.dp, 12.dp), shape = MaterialTheme.shapes.small) {
                                     Text("Onayla ve kur")
                                 }
                             }
@@ -222,14 +275,28 @@ private fun readIcon(c: android.content.Context, uri: android.net.Uri): ByteArra
     return out.toByteArray()
 }
 
-private class Tile(val id: String, val title: String, val icon: ImageVector)
+private class Entry(val id: String, val title: String, val icon: ImageVector, val value: String = "")
 
-private val tiles = listOf(
-    Tile("ekran", "Ekranlar", Icons.Rounded.Dashboard), Tile("java", "Java kodu", Icons.Rounded.Code),
-    Tile("dosya", "Tüm dosyalar", Icons.Rounded.Folder), Tile("lib", "Kütüphane", Icons.Rounded.Extension), Tile("izin", "İzinler", Icons.Rounded.Security),
-    Tile("tasarim", "İkon ve arka plan", Icons.Rounded.Palette),
-    Tile("derle", "Derleme", Icons.Rounded.Build), Tile("gecmis", "Geçmiş", Icons.Rounded.History),
-)
+@Composable
+private fun Group(title: String, entries: List<Entry>, onClick: (String) -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Text(title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp, color = muted, modifier = Modifier.padding(4.dp, 14.dp, 4.dp, 6.dp))
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+            Column {
+                entries.forEachIndexed { i, e ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(Modifier.fillMaxWidth().clickable { onClick(e.id) }.height(48.dp).padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(e.icon, null, Modifier.size(19.dp), MaterialTheme.colorScheme.primary)
+                        Text(e.title, Modifier.weight(1f).padding(horizontal = 12.dp), fontWeight = FontWeight.Medium)
+                        Text(e.value, fontSize = 12.sp, color = muted)
+                        Icon(Icons.Rounded.ChevronRight, null, Modifier.padding(start = 6.dp).size(18.dp), muted)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
@@ -240,6 +307,7 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
     var page by rememberSaveable { mutableStateOf("") }
     var dialog by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
     val files = remember(rev) { Store.files(no) }
     val building = Builder.running.value == no
     fun build() { act.attempt { act.toast(Builder.start(no).substringBefore('.')); page = "derle" } }
@@ -248,10 +316,18 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
 
     Scaffold(
         topBar = {
-            Bar("#${p.tag} ${p.name}", "${p.pkg} · v${p.version}", { if (page.isEmpty()) onBack() else page = "" }) {
-                IconButton({ dialog = "bilgi" }) { Icon(Icons.Rounded.Edit, "Proje bilgisi") }
-                IconButton({ dialog = "projeSil" }) { Icon(Icons.Rounded.Delete, "Projeyi sil") }
-            }
+            if (page.isEmpty()) Row(Modifier.statusBarsPadding().padding(20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                SquareButton(Icons.AutoMirrored.Rounded.ArrowBack, "Geri", onBack)
+                Spacer(Modifier.weight(1f))
+                SquareButton(Icons.Rounded.Edit, "Proje bilgisi") { dialog = "bilgi" }
+                Spacer(Modifier.width(10.dp))
+                Box {
+                    SquareButton(Icons.Rounded.MoreVert, "Diğer işlemler") { menu = true }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("Projeyi sil", color = MaterialTheme.colorScheme.error) }, { menu = false; dialog = "projeSil" })
+                    }
+                }
+            } else Bar("#${p.tag} ${p.name}", "${p.pkg} · v${p.version}", { page = "" })
         },
         bottomBar = {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -266,28 +342,38 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (page) {
-                "" -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Panel {
-                        Badge(p, 56)
+                "" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                    val seconds = Regex("Tamam: .*, ([\\d.,]+) sn").find(p.log)?.groupValues?.get(1)
+                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(p, 60)
                         Column(Modifier.padding(start = 14.dp)) {
-                            Status(p.status)
-                            Text("${files.size} dosya · ${p.libs.size} kütüphane", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                        }
-                    }
-                    tiles.chunked(2).forEach { row ->
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { t ->
-                                Surface({ page = t.id }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Icon(t.icon, null, tint = MaterialTheme.colorScheme.primary)
-                                        Spacer(Modifier.height(10.dp))
-                                        Text(t.title, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
+                            Text(p.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${p.pkg} · v${p.version}", fontSize = 12.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Dot(statusColor(p.status))
+                                Text(
+                                    if (p.status == "Başarılı") "Son derleme başarılı" + (seconds?.let { " · $it sn" } ?: "") else p.status,
+                                    fontSize = 12.sp, fontWeight = FontWeight.Medium, color = statusColor(p.status), modifier = Modifier.padding(start = 6.dp),
+                                )
                             }
                         }
                     }
+                    val open: (String) -> Unit = { page = it }
+                    Group("KOD", listOf(
+                        Entry("ekran", "Ekranlar", Icons.Rounded.PhoneAndroid, files.count { it.startsWith("res/layout") }.toString()),
+                        Entry("java", "Java kodu", Icons.Rounded.Code),
+                        Entry("dosya", "Tüm dosyalar", Icons.Rounded.Folder, files.size.toString()),
+                    ), open)
+                    Group("YAPILANDIRMA", listOf(
+                        Entry("lib", "Kütüphaneler", Icons.Rounded.Extension, p.libs.size.toString()),
+                        Entry("izin", "İzinler", Icons.Rounded.Security),
+                        Entry("tasarim", "İkon ve arka plan", Icons.Rounded.Image),
+                    ), open)
+                    Group("DERLEME", listOf(
+                        Entry("derle", "Derleme günlüğü", Icons.Rounded.Subject),
+                        Entry("gecmis", "Geçmiş", Icons.Rounded.History),
+                    ), open)
                 }
                 "ekran", "java", "dosya" -> {
                     val shown = when (page) {

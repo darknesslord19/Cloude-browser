@@ -29,12 +29,12 @@ fun StudioTheme(content: @Composable () -> Unit) {
     // Açık temada renk yazı olarak da okunsun diye koyulaştırılır
     val accent = if (dark) picked else lerp(picked, Color.Black, 0.35f)
     val onAccent = if (accent.luminance() > 0.3f) Color(0xFF111114) else Color.White
-    val bg = if (dark) Color(0xFF111114) else Color(0xFFFFFFFF)
-    val card = if (dark) Color(0xFF1B1B20) else Color(0xFFF4F4F5)
-    val field = if (dark) Color(0xFF25252B) else Color(0xFFE9E9EB)
-    val text = if (dark) Color(0xFFF2F2F4) else Color(0xFF111114)
-    val muted = if (dark) Color(0xFFA0A0AB) else Color(0xFF5E5E66)
-    val line = if (dark) Color(0xFF2E2E36) else Color(0xFFD9D9DD)
+    val bg = if (dark) Color(0xFF0C0E12) else Color(0xFFFFFFFF)
+    val card = if (dark) Color(0xFF14171D) else Color(0xFFF4F4F5)
+    val field = if (dark) Color(0xFF1B1F27) else Color(0xFFE9E9EB)
+    val text = if (dark) Color(0xFFEDF0F5) else Color(0xFF111114)
+    val muted = if (dark) Color(0xFF8B94A6) else Color(0xFF5E5E66)
+    val line = if (dark) Color(0xFF242A34) else Color(0xFFD9D9DD)
     val tint = lerp(card, accent, 0.25f)
     MaterialTheme(
         colorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(

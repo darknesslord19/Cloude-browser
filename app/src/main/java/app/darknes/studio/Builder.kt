@@ -67,6 +67,7 @@ object Builder {
             index = i
             mark = now
             publish()
+            if (i < names.size && Ops.stage != 1) Ops.stage(1)
             if (i < names.size) Ops.step("${names[i].first} (${names[i].second})")
         }
         val began = System.currentTimeMillis()
@@ -88,6 +89,7 @@ object Builder {
         busy = false
         main { running.value = 0 }
         val errors = found.count { it.error }
+        Ops.stage(if (result == "Başarılı") 2 else 1, result != "Başarılı")
         if (result == "Başarılı") Ops.built(no)
         else Ops.done(if (errors > 0) "$errors hata bulundu" else "Derleme başarısız", "sad")
     }
