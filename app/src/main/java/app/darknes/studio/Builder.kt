@@ -282,6 +282,8 @@ object Builder {
         fun fill(e: Element) {
             val a = e.attributes
             for (i in 0 until a.length) a.item(i).nodeValue = a.item(i).nodeValue.replace("\${applicationId}", pkg)
+            // Derleme aracına ait "tools:" bilgileri manifeste taşınmaz
+            (0 until a.length).map { a.item(it).nodeName }.filter { it.startsWith("tools:") }.forEach(e::removeAttribute)
             e.elements().forEach(::fill)
         }
         fun merge(target: Element, incoming: Element) {
@@ -294,7 +296,11 @@ object Builder {
             }
         }
         libs.filter { it.isFile }.forEach { f ->
-            xml(f).documentElement.elements().forEach { e ->
+            val lib = xml(f).documentElement
+            val declared = lib.attributes
+            (0 until declared.length).map { declared.item(it) }.filter { it.nodeName.startsWith("xmlns:") && !root.hasAttribute(it.nodeName) }
+                .forEach { root.setAttribute(it.nodeName, it.nodeValue) }
+            lib.elements().forEach { e ->
                 when (e.tagName) {
                     "uses-permission", "permission" -> merge(root, e)
                     "application" -> e.elements().forEach { merge(app, it) }

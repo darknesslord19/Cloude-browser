@@ -57,7 +57,7 @@ dependencies {
     bundled("com.squareup.okhttp3:okhttp:4.12.0")
     bundled("com.google.zxing:core:3.5.3")
     bundled("org.nanohttpd:nanohttpd:2.3.1")
-    implementation("org.eclipse.jdt:ecj:3.26.0")
+    implementation("org.eclipse.jdt.core.compiler:ecj:4.6.1")
     implementation("com.android.tools:r8:8.5.35")
     implementation("com.android.tools.build:apksig:8.5.2")
     androidTestImplementation("androidx.test:runner:1.6.1")
