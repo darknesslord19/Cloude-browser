@@ -154,7 +154,11 @@ private fun SquareButton(icon: ImageVector, label: String, onClick: () -> Unit) 
     Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(20.dp)) }
 }
 
-private fun megabytes(f: java.io.File) = if (f.exists()) " · %.1f MB".format(Locale("tr"), f.length() / 1048576.0) else ""
+private fun megabytes(f: java.io.File) = when {
+    !f.exists() -> ""
+    f.length() < 104858 -> " · ${f.length() / 1024} KB"
+    else -> " · %.1f MB".format(Locale("tr"), f.length() / 1048576.0)
+}
 
 @Composable
 fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {

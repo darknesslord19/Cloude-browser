@@ -198,7 +198,8 @@ object Floating {
                 addView(icon(step.first, color, 19))
             }
             column.addView(circle, LinearLayout.LayoutParams(dp(40), dp(40)))
-            column.addView(label(step.second, 11f, if (done || current) 0xFFEDF0F5.toInt() else muted).apply { setPadding(0, dp(6), 0, 0) })
+            column.addView(label(step.second, 11f, if (done || current) 0xFFEDF0F5.toInt() else muted).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(6), 0, 0) },
+                LinearLayout.LayoutParams(-1, -2))
             box.addView(column, LinearLayout.LayoutParams(dp(74), -2))
         }
         return box

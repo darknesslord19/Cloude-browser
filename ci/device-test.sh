@@ -45,7 +45,7 @@ adb shell appops set app.darknes.studio REQUEST_INSTALL_PACKAGES allow
 adb shell dumpsys deviceidle whitelist +app.darknes.studio
 adb shell am start -W -n app.darknes.studio/.MainActivity
 sleep 10; shot ana
-tap_text "Deneme"
+tap_text "Deneme"; shot proje
 tap_text "İzinler"; shot izinler
 adb shell input keyevent 4; sleep 2
 tap_text "İkon ve arka plan"; shot tasarim
