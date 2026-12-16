@@ -125,6 +125,9 @@ object Linux {
         }
         exec("export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends openjdk-17-jdk-headless ca-certificates ca-certificates-java unzip curl && java -version", 60)
         exec(GRADLE, 30)
+        // Maven'deki aapt2 yalnız x86 içindir; Studio'nunki kullanılır (AGP dosya adının "aapt2" olmasını ister)
+        exec("ln -sfn /studio/libaapt2.so /opt/aapt2 && /opt/aapt2 version && mkdir -p /root/.gradle && " +
+            "echo 'android.aapt2FromMavenOverride=/opt/aapt2' > /root/.gradle/gradle.properties", 5)
     }
 
     private const val GRADLE_VERSION = "8.9"

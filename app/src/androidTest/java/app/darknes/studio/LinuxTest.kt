@@ -25,7 +25,7 @@ class LinuxTest {
             Linux.exec("set -e; mkdir -p /root/sdk /root/ornek; curl -fsS http://10.0.2.2:8000/sdk.tar.gz | tar -xz -C /root/sdk; curl -fsS http://10.0.2.2:8000/ornek.tar.gz | tar -xz -C /root/ornek")
         }
         step("derleme") {
-            Linux.exec("cd /root/ornek && ANDROID_HOME=/root/sdk /opt/gradle-8.9/bin/gradle assembleDebug --no-daemon --console=plain -Pandroid.aapt2FromMavenOverride=/studio/libaapt2.so", 60)
+            Linux.exec("cd /root/ornek && ANDROID_HOME=/root/sdk /opt/gradle-8.9/bin/gradle assembleDebug --no-daemon --console=plain", 60)
         }
         val apk = File(Linux.rootfs, "root/ornek/app/build/outputs/apk/debug/app-debug.apk")
         assertTrue(Linux.tail(), apk.isFile)
