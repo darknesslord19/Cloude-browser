@@ -68,19 +68,18 @@ object Maven {
 
     /** Kütüphanenin (ve bağımlılıklarının) jar/aar dosyaları; eksikse indirir. */
     fun files(coordinates: List<String>): List<File> {
-        // Aynı kütüphanenin birden çok sürümü istenirse en yenisi kalır.
-        val picked = LinkedHashMap<String, File>()
-        val versions = HashMap<String, String>()
         coordinates.filterNot(::bundled).forEach(::download)
-        val all = coordinates.flatMap { c -> if (bundled(c)) bundledFiles(c) else marker(c).readLines().map { File(root(), it) } }
-        all.forEach { f ->
-            val stem = f.name.substringBeforeLast('.')
-            val cut = Regex("-(?=\\d)").findAll(stem).lastOrNull()?.range?.first ?: stem.length
-            val artifact = stem.substring(0, cut)
-            val version = stem.substring(cut).removePrefix("-")
-            // Ad tek başına yetmez: androidx "core" ile markwon "core" ayrı kütüphanelerdir
-            val key = identity(f, artifact)
-            if (key !in picked || newer(version, versions.getValue(key))) { picked[key] = f; versions[key] = version }
+        val all = ArrayList(coordinates.flatMap { c -> if (bundled(c)) bundledFiles(c) else listed(c) })
+        var (picked, versions) = newest(all)
+        for (round in 1..3) {
+            // Gradle gibi: bu ailelerin parçaları aynı sürümde olmazsa aynı sınıf iki kez çıkar
+            val newestOf = versions.entries.groupBy({ it.key.substringBefore(':') }, { it.value })
+                .mapValues { (_, list) -> list.reduce { a, b -> if (newer(b, a)) b else a } }
+            val behind = versions.filter { (key, v) -> key.substringBefore(':') in families && newer(newestOf.getValue(key.substringBefore(':')), v) }
+                .map { (key, _) -> "$key:${newestOf.getValue(key.substringBefore(':'))}" }
+            if (behind.isEmpty()) break
+            behind.forEach { c -> runCatching { download(c); all.addAll(listed(c)) } }
+            newest(all).let { picked = it.first; versions = it.second }
         }
         // kotlin-stdlib 1.8+ jdk7/jdk8 paketlerini içinde taşır
         if (versions["org.jetbrains.kotlin:kotlin-stdlib"]?.let { newer(it, "1.8") } == true) { picked.remove("org.jetbrains.kotlin:kotlin-stdlib-jdk7"); picked.remove("org.jetbrains.kotlin:kotlin-stdlib-jdk8") }
@@ -103,6 +102,26 @@ object Maven {
             f.parentFile!!.parentFile!!.parentFile!!.path.removePrefix(downloaded).replace(File.separatorChar, '.')
         else bundledGroups[artifact.removeSuffix("-jvm")].orEmpty()
         return "$group:$artifact"
+    }
+
+    private val families = setOf("androidx.activity", "androidx.fragment", "androidx.lifecycle", "androidx.savedstate", "androidx.collection")
+
+    private fun listed(c: String) = marker(c).readLines().map { File(root(), it) }
+
+    /** Aynı kütüphanenin birden çok sürümünden en yenisi kalır. */
+    private fun newest(all: List<File>): Pair<LinkedHashMap<String, File>, HashMap<String, String>> {
+        val picked = LinkedHashMap<String, File>()
+        val versions = HashMap<String, String>()
+        all.forEach { f ->
+            val stem = f.name.substringBeforeLast('.')
+            val cut = Regex("-(?=\\d)").findAll(stem).lastOrNull()?.range?.first ?: stem.length
+            val artifact = stem.substring(0, cut)
+            val version = stem.substring(cut).removePrefix("-")
+            // Ad tek başına yetmez: androidx "core" ile markwon "core" ayrı kütüphanelerdir
+            val key = identity(f, artifact)
+            if (key !in picked || newer(version, versions.getValue(key))) { picked[key] = f; versions[key] = version }
+        }
+        return picked to versions
     }
 
     private val small = mapOf(
