@@ -100,8 +100,11 @@ object Floating {
     }
 
     private var panelAt: WindowManager.LayoutParams? = null
+    /** Düğme çekmecesi açık mı? */
+    private var drawer = false
 
     private fun openPanel() {
+        drawer = false
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val at = params(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT)
         panel = box
@@ -127,7 +130,8 @@ object Floating {
         val at = panelAt ?: return
         val r = robotAt ?: return
         val screen = context.resources.displayMetrics
-        val height = dp(390)
+        box.measure(View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        val height = box.measuredHeight
         at.x = (r.x + dp(46) - dp(150)).coerceIn(dp(8), maxOf(dp(8), screen.widthPixels - dp(308)))
         // Altta yer yoksa robotun üstünde açılır
         at.y = if (r.y + dp(92) + height < screen.heightPixels) r.y + dp(92) else maxOf(0, r.y - height)
@@ -136,7 +140,7 @@ object Floating {
 
     /** Panel açıksa içeriğini yeniler. */
     fun refresh() {
-        main.post { if (panel != null) fill() }
+        main.post { if (panel != null) { fill(); placePanel() } }
     }
 
     private fun shape(color: Int, radius: Int, line: Int) = GradientDrawable().apply {
@@ -167,16 +171,25 @@ object Floating {
         box.removeAllViews()
         box.background = shape(0xF21B1B20.toInt(), 18, accent)
         box.setPadding(dp(14), dp(14), dp(14), dp(14))
-        box.addView(label((if (connected) "● " else "○ ") + "Claude: " + Link.status.value, 16f, if (connected) 0xFF4ADE9A.toInt() else muted))
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label((if (connected) "● " else "○ ") + "Claude: " + Link.status.value, 16f, if (connected) 0xFF4ADE9A.toInt() else muted),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(button(if (drawer) "⌃" else "⌄", accent) {
+            drawer = !drawer
+            refresh()
+        }.apply { textSize = 18f; contentDescription = "Menü" }, LinearLayout.LayoutParams(dp(44), dp(36)))
+        box.addView(header)
         val entries = Ops.log.toList()
         val log = label(if (entries.isEmpty()) "Henüz işlem yok. Claude bir şey yaptığında burada görünür." else entries.joinToString("\n"), 13f, muted)
         box.addView(ScrollView(context).apply { addView(log) }, LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(8) })
-        fun row(vararg buttons: View) = LinearLayout(context).also { r ->
+        fun row(vararg buttons: View, into: LinearLayout = box) = LinearLayout(context).also { r ->
             buttons.forEachIndexed { i, b -> r.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i > 0) leftMargin = dp(8) }) }
-            box.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            into.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         val waiting = Store.get(Ops.pending.value)
         if (waiting != null) row(button("Onayla ve kur: " + waiting.name, accent) { closePanel(); Installer.confirm(waiting.no) })
+        // Çekmece: düğmeler yalnız ok ikonuna basılınca görünür
+        val tray = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         row(button(if (Prefs.linkOn) "Bağlantıyı kes" else "Bağlan", if (Prefs.linkOn) red else accent) {
             Prefs.linkOn = !Prefs.linkOn
             LinkService.apply(context)
@@ -184,7 +197,7 @@ object Floating {
         }, button(if (Prefs.write) "Yazma: açık" else "Yazma: kapalı", if (Prefs.write) accent else muted) {
             Prefs.write = !Prefs.write
             refresh()
-        })
+        }, into = tray)
         row(button("Ayar ekranı", text) {
             closePanel()
             Ops.openSettings.value = true
@@ -192,7 +205,11 @@ object Floating {
         }, button("Robotu kapat", red) {
             Prefs.setRobot(false)
             LinkService.apply(context)
-        })
-        row(button("Paneli küçült ▴", muted) { closePanel() })
+        }, into = tray)
+        if (drawer) box.addView(tray, LinearLayout.LayoutParams(-1, -2))
+        // En altta son durum
+        val status = Ops.text.value
+        val good = status.contains("başarılı")
+        box.addView(label(status, 14f, if (good) 0xFF4ADE9A.toInt() else text), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
 }

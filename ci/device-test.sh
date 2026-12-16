@@ -50,5 +50,6 @@ tap_text "İzinler"; shot izinler
 adb shell input keyevent 4; sleep 2
 tap_text "İkon ve arka plan"; shot tasarim
 adb shell input keyevent 3; sleep 5; shot disarida
-adb shell input tap 60 990; sleep 4; shot panel
+adb shell input tap 65 935; sleep 4; shot panel
+tap_text "⌄"; shot cekmece
 adb shell pidof app.darknes.studio || { adb logcat -d -s AndroidRuntime:E; exit 1; }

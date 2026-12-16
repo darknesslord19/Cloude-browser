@@ -155,9 +155,8 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
                                 }
                                 Status(p.status)
                             }
-                            if (p.status == "Başarılı") Text("Derleme bitti, operasyon başarılı", fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 10.dp))
-                            if (p.status == "Başarılı" && Ops.pending.value == p.no) {
+                            // Sonuç yazısı robot menüsünde görünür; robot yoksa onay düğmesi burada kalır
+                            if (p.status == "Başarılı" && Ops.pending.value == p.no && Floating.robot == null) {
                                 Text("Kurulum için onay istiyorum", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                                 Button({ runCatching { Installer.confirm(p.no) } }, Modifier.fillMaxWidth().padding(top = 8.dp), shape = MaterialTheme.shapes.small) {
                                     Text("Onayla ve kur")
