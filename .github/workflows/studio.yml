@@ -41,6 +41,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: native, path: . }
       - run: mkdir -p app/src/androidTest/assets && cp native-darknesslord19-termuxxx.zip app/src/androidTest/assets/native.zip
+      - name: proot (Termux resmi deposundan)
+        run: python3 ci/fetch-proot.py
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4

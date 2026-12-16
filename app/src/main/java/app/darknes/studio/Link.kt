@@ -10,7 +10,7 @@ import java.net.URL
 object Tools {
     private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
 
-    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur")
+    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur", "linux_kur", "linux_komut")
 
     private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
 
@@ -67,6 +67,16 @@ object Tools {
             check(Store.apk(no).isFile) { "Önce derle" }
             android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { Installer.confirm(no) }.onFailure { e -> Ops.note("Kurulum açılamadı: ${e.message}") } }
             "Kurulum ekranı açılıyor. Telefonda 'Yükle'ye basılmalı."
+        },
+        Tool("linux_kur", "Studio içine Ubuntu Linux ve Java kurar (ilk seferde birkaç yüz MB iner). Sonucu linux_durum ile sorgula.", emptyList()) {
+            Linux.start("Kurulum") { Linux.install() }
+        },
+        Tool("linux_komut", "Studio içindeki Linux'ta bir bash komutu çalıştırır (arka planda). Çıktıyı linux_durum ile oku.", listOf("komut")) {
+            val command = it.getString("komut")
+            Linux.start(command.take(60)) { Linux.exec(command, 60) }
+        },
+        Tool("linux_durum", "Linux'un kurulu olup olmadığını, süren işi ve son çıktıyı döndürür.", emptyList()) {
+            "Kurulu: ${if (Linux.installed()) "evet" else "hayır"}\nSüren iş: ${Linux.running ?: "yok"}\nÇıkış kodu: ${Linux.lastExit ?: "-"}\n" + Linux.tail()
         },
         Tool("derleme_durumu", "Derleme durumunu ve hata logunu döndürür.", listOf("no")) {
             val p = Store.get(it.no()) ?: error("Proje yok")

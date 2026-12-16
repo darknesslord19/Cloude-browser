@@ -9,7 +9,8 @@ android {
     defaultConfig {
         applicationId = "app.darknes.studio"
         minSdk = 26
-        targetSdk = 34
+        // İçteki Linux'un indirdiği programları çalıştırabilmesi için (Termux ile aynı)
+        targetSdk = 28
         versionCode = (findProperty("buildNumber") as String?)?.toInt() ?: 1
         versionName = "2.0.$versionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -23,6 +24,7 @@ android {
             keyPassword = "android"
         }
     }
+    lint { disable += "ExpiredTargetSdkVersion" }
     buildTypes { debug { signingConfig = signingConfigs.getByName("shared") } }
     buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
