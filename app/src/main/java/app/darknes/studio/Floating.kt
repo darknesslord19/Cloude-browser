@@ -208,7 +208,7 @@ object Floating {
         }, into = tray)
         if (drawer) box.addView(tray, LinearLayout.LayoutParams(-1, -2))
         // En altta son durum
-        val status = Ops.text.value
+        val status = if (waiting != null && !Ops.busy.value) "Derleme bitti, operasyon başarılı\nKurulum için onay istiyorum" else Ops.text.value
         val good = status.contains("başarılı")
         box.addView(label(status, 14f, if (good) 0xFF4ADE9A.toInt() else text), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
