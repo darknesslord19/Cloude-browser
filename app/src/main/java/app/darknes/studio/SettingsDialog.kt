@@ -64,16 +64,18 @@ fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
     var page by remember { mutableStateOf("") }
     var link by remember { mutableStateOf(Prefs.link) }
     var hue by remember { mutableFloatStateOf(Prefs.hue.toFloat()) }
-    val titles = mapOf("" to "Ayarlar", "gorunum" to "Görünüm", "robot" to "Robot", "claude" to "Claude bağlantısı", "hakkinda" to "Hakkında")
+    val titles = mapOf("" to "Ayarlar", "gorunum" to "Görünüm", "robot" to "Robot", "claude" to "Claude bağlantısı", "hakkinda" to "Hakkında", "izin" to "İzinler")
     Sheet(titles.getValue(page), { if (page.isEmpty()) onClose() else page = "" }) {
         when (page) {
             "" -> {
                 Line(Icons.Rounded.Palette, "Görünüm") { page = "gorunum" }
                 Line(Icons.Rounded.SmartToy, "Robot") { page = "robot" }
+                Line(Icons.Rounded.Security, "İzinler", if (Accesses.missing()) "Eksik var" else "Tamam") { page = "izin" }
                 Line(Icons.Rounded.Link, "Claude bağlantısı", Link.status.value.substringBefore(':')) { page = "claude" }
                 Line(Icons.Rounded.SystemUpdate, "Güncelleme", BuildConfig.VERSION_NAME) { act.install { Installer.update(act) } }
                 Line(Icons.Rounded.Info, "Hakkında") { page = "hakkinda" }
             }
+            "izin" -> AccessList(act)
             "gorunum" -> {
                 Caption("Tema")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

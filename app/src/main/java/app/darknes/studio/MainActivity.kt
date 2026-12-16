@@ -2,7 +2,6 @@ package app.darknes.studio
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.widget.Toast
@@ -21,12 +20,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
-    private var askOverlayNow = mutableStateOf(false)
+    private var showAccess = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
-        askOverlayNow.value = savedInstanceState == null && Prefs.robot.value && !Floating.allowed()
+        showAccess.value = savedInstanceState == null && Accesses.missing()
         setContent {
             StudioTheme {
                 val bar = MaterialTheme.colorScheme.background.toArgb()
@@ -59,13 +57,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (Ops.openSettings.value) SettingsDialog(this) { Ops.openSettings.value = false }
-                if (askOverlayNow.value) AlertDialog(
-                    onDismissRequest = { askOverlayNow.value = false },
-                    title = { Text("Robot ekranda yüzsün mü?") },
-                    text = { Text("Uygulama dışında da takip edebilmen için \"Diğer uygulamaların üzerinde göster\" iznini aç.") },
-                    confirmButton = { Button({ askOverlayNow.value = false; askOverlay() }) { Text("İzin ver") } },
-                    dismissButton = { TextButton({ askOverlayNow.value = false }) { Text("Sonra") } },
-                )
+                if (showAccess.value) Sheet("İzinler", { showAccess.value = false }) {
+                    AccessList(this@MainActivity)
+                    Button({ showAccess.value = false }, Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp), shape = MaterialTheme.shapes.small) { Text("Devam") }
+                }
             }
         }
     }
@@ -73,6 +68,7 @@ class MainActivity : ComponentActivity() {
     /** İzin ekranından dönünce robot hemen görünür. */
     override fun onResume() {
         super.onResume()
+        Accesses.tick.intValue++
         LinkService.apply(this)
     }
 

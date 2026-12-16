@@ -217,7 +217,7 @@ private class Tile(val id: String, val title: String, val icon: ImageVector)
 
 private val tiles = listOf(
     Tile("ekran", "Ekranlar", Icons.Rounded.Dashboard), Tile("java", "Java kodu", Icons.Rounded.Code),
-    Tile("dosya", "Tüm dosyalar", Icons.Rounded.Folder), Tile("lib", "Kütüphane", Icons.Rounded.Extension),
+    Tile("dosya", "Tüm dosyalar", Icons.Rounded.Folder), Tile("lib", "Kütüphane", Icons.Rounded.Extension), Tile("izin", "İzinler", Icons.Rounded.Security),
     Tile("derle", "Derleme", Icons.Rounded.Build), Tile("gecmis", "Geçmiş", Icons.Rounded.History),
 )
 
@@ -304,6 +304,7 @@ fun ProjectScreen(no: Int, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
                     }
                 }
                 "lib" -> Libraries(p)
+                "izin" -> ProjectPermissions(p)
                 "derle" -> BuildPage(p, onOpen, { install() })
                 else -> {
                     val changes = remember(rev) { Store.history(no) }
@@ -418,6 +419,15 @@ private fun BuildPage(p: Project, onOpen: (String, Int) -> Unit, onInstall: () -
         }
         if (p.status == "Başarılı") Button(onInstall, Modifier.fillMaxWidth().padding(14.dp).height(50.dp), shape = MaterialTheme.shapes.medium) {
             Icon(Icons.Rounded.InstallMobile, null); Spacer(Modifier.width(8.dp)); Text("APK'yı kur")
+        }
+        if (p.status == "Başarılı") OutlinedButton({ (context as MainActivity).attempt {
+            val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "DarknesStudio")
+            check(dir.isDirectory || dir.mkdirs()) { "Dosya erişimi izni gerekli (Ayarlar → İzinler)" }
+            val out = java.io.File(dir, p.name.filter { it.isLetterOrDigit() }.ifEmpty { "app" } + "-v" + p.version.filter { it.isLetterOrDigit() || it == '.' } + ".apk")
+            Store.apk(p.no).copyTo(out, overwrite = true)
+            context.toast("Kaydedildi: İndirilenler/DarknesStudio/" + out.name)
+        } }, Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(50.dp), shape = MaterialTheme.shapes.medium) {
+            Text("İndirilenler'e kaydet")
         }
         if (p.log.isNotEmpty()) {
             Panel {

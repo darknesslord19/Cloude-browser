@@ -22,6 +22,7 @@ object Templates {
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="${p.pkg}">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
@@ -47,9 +48,39 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
+        Izinler.iste(this);
         final TextView title = findViewById(R.id.title);
         findViewById(R.id.button).setOnClickListener(v ->
                 Toast.makeText(this, title.getText(), Toast.LENGTH_SHORT).show());
+    }
+}
+""",
+        "java/${p.pkg.replace('.', '/')}/Izinler.java" to """package ${p.pkg};
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+
+import java.util.Arrays;
+
+/** Manifestte yazan izinleri acilista ister. */
+final class Izinler {
+    static void iste(Activity a) {
+        try {
+            String[] all = a.getPackageManager()
+                    .getPackageInfo(a.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+            if (all == null) return;
+            a.requestPermissions(all, 1);
+            if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()
+                    && Arrays.asList(all).contains("android.permission.MANAGE_EXTERNAL_STORAGE")) {
+                a.startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+                        Uri.parse("package:" + a.getPackageName())));
+            }
+        } catch (Exception ignored) {
+        }
     }
 }
 """,

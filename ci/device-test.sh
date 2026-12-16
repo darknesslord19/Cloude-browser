@@ -28,6 +28,9 @@ shot() { adb exec-out screencap -p > $1.png; convert $1.png -resize 360x -qualit
 adb shell am force-stop app.darknes.studio
 adb shell appops set app.darknes.studio SYSTEM_ALERT_WINDOW allow
 adb shell pm grant app.darknes.studio android.permission.POST_NOTIFICATIONS
+adb shell appops set app.darknes.studio MANAGE_EXTERNAL_STORAGE allow
+adb shell appops set app.darknes.studio REQUEST_INSTALL_PACKAGES allow
+adb shell dumpsys deviceidle whitelist +app.darknes.studio
 adb shell am start -W -n app.darknes.studio/.MainActivity
 sleep 10; shot ana
 adb shell input tap 985 220; sleep 3; shot ayar
