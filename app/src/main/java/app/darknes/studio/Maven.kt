@@ -82,6 +82,8 @@ object Maven {
         }
         // kotlin-stdlib 1.8+ jdk7/jdk8 paketlerini içinde taşır
         if (versions["kotlin-stdlib"]?.let { newer(it, "1.8") } == true) { picked.remove("kotlin-stdlib-jdk7"); picked.remove("kotlin-stdlib-jdk8") }
+        // Guava, ListenableFuture sınıfını zaten içerir; ayrı paketi kalırsa d8 "defined multiple times" der
+        if ("guava" in picked) picked.remove("listenablefuture")
         return picked.values.toList()
     }
 

@@ -54,6 +54,45 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Test
+    fun projectWithMediaLibraries() {
+        val p = Store.create("Medya", "app.darknes.test4")
+        listOf(
+            "androidx.media3:media3-exoplayer:1.3.1", "androidx.media3:media3-exoplayer-hls:1.3.1",
+            "androidx.media3:media3-exoplayer-dash:1.3.1", "androidx.media3:media3-ui:1.3.1",
+            "androidx.recyclerview:recyclerview:1.3.2", "com.github.bumptech.glide:glide:4.16.0"
+        ).forEach { Store.addLibrary(p.no, it) }
+        Store.write(p.no, "java/app/darknes/test4/MainActivity.java", """package app.darknes.test4;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.widget.ImageView;
+import androidx.media3.common.MediaItem;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.bumptech.glide.Glide;
+
+public class MainActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        PlayerView view = new PlayerView(this);
+        ExoPlayer player = new ExoPlayer.Builder(this).build();
+        view.setPlayer(player);
+        player.setMediaItem(MediaItem.fromUri("https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"));
+        player.prepare();
+        player.play();
+        new RecyclerView(this).setLayoutManager(new LinearLayoutManager(this));
+        Glide.with(this).load("https://example.invalid/x.png").into(new ImageView(this));
+        setContentView(view);
+    }
+}
+""", "test")
+        build(p, "media.apk")
+    }
+
+    @Test
     fun errorsAreReported() {
         val p = Store.create("Hatali", "app.darknes.test3")
         val path = "java/app/darknes/test3/MainActivity.java"
