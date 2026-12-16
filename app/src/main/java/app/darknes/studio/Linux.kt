@@ -45,7 +45,7 @@ object Linux {
             .filter { File(it.substringBefore(':')).exists() }.flatMap { listOf("-b", it) }
         return listOf("$native/libproot.so", "--kill-on-exit", "--link2symlink", "-0", "-r", rootfs.path) + binds +
             listOf("-w", "/root", "/usr/bin/env", "-i", "HOME=/root", "LANG=C.UTF-8", "TMPDIR=/tmp", "TERM=dumb",
-                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "/bin/bash", "-c", script)
+                "ANDROID_HOME=/root/sdk", "PATH=/opt/gradle-$GRADLE_VERSION/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "/bin/bash", "-c", script)
     }
 
     /** Bitene kadar bekler; çıktı günlüğe eklenir. */
@@ -144,6 +144,32 @@ object Linux {
         fi
         /opt/gradle-$GRADLE_VERSION/bin/gradle --version
     """.trimIndent()
+
+    /**
+     * Android SDK'sını Google'dan indirir. [accept] yalnız kullanıcı Google'ın lisansını kabul ettiyse true olur;
+     * false iken daha önce kabul edilmiş lisans dosyaları yoksa sdkmanager kurmaz.
+     */
+    fun installSdk(accept: Boolean) {
+        val tools = "/root/sdk/cmdline-tools/latest/bin/sdkmanager"
+        exec("""
+            set -e
+            if [ ! -x $tools ]; then
+              mkdir -p /root/sdk/cmdline-tools && cd /tmp
+              curl -fsSL -o tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+              rm -rf cmdline-tools && unzip -q tools.zip && rm tools.zip
+              rm -rf /root/sdk/cmdline-tools/latest && mv cmdline-tools /root/sdk/cmdline-tools/latest
+            fi
+        """.trimIndent(), 20)
+        if (accept) exec("yes | $tools --licenses > /dev/null", 10)
+        exec("$tools 'platforms;android-34' 'build-tools;34.0.0' < /dev/null && test -f /root/sdk/platforms/android-34/android.jar", 40)
+    }
+
+    /** Linux içindeki bir dosyanın telefondaki karşılığı; Linux klasörünün dışına çıkamaz. */
+    fun file(path: String): File {
+        val f = File(rootfs, path.removePrefix("/"))
+        require(f.canonicalPath.startsWith(rootfs.canonicalPath + File.separator)) { "Geçersiz yol" }
+        return f
+    }
 
     private fun download(url: String, out: File) {
         val c = URL(url).openConnection() as HttpURLConnection

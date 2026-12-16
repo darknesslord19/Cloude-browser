@@ -26,7 +26,7 @@ jobs:
           done
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" > /dev/null
           mkdir -p serve
-          tar -czf serve/sdk.tar.gz -C $ANDROID_HOME platforms/android-34 build-tools/34.0.0 licenses
+          tar -czf serve/sdk.tar.gz -C $ANDROID_HOME licenses
           tar -czf serve/ornek.tar.gz -C ci/linux-sample .
       - run: gradle assembleDebug assembleDebugAndroidTest --no-daemon -PbuildNumber=${{ github.run_number }}
       - name: Emülatör hızlandırma

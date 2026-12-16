@@ -10,7 +10,7 @@ import java.net.URL
 object Tools {
     private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
 
-    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur", "linux_kur", "linux_komut")
+    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur", "linux_kur", "linux_komut", "linux_sdk", "linux_apk_kur")
 
     private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
 
@@ -74,6 +74,16 @@ object Tools {
         Tool("linux_komut", "Studio içindeki Linux'ta bir bash komutu çalıştırır (arka planda). Çıktıyı linux_durum ile oku.", listOf("komut")) {
             val command = it.getString("komut")
             Linux.start(command.take(60)) { Linux.exec(command, 60) }
+        },
+        Tool("linux_sdk", "Linux'a Android SDK kurar (Google'dan iner). Önce kullanıcıya Google Android SDK lisans koşullarını (developer.android.com/studio/terms) sor; yalnız kabul ederse onay alanına 'kabul' yaz.", listOf("onay")) {
+            check(it.getString("onay").trim().lowercase() == "kabul") { "Kullanıcının lisans onayı gerekli (developer.android.com/studio/terms)" }
+            Linux.start("Android SDK") { Linux.installSdk(true) }
+        },
+        Tool("linux_apk_kur", "Linux içinde üretilen bir APK'nın kurulum ekranını telefonda açar. yol: /root/... Kullanıcı 'Yükle'ye basar.", listOf("yol")) {
+            val apk = Linux.file(it.getString("yol"))
+            check(apk.isFile && apk.extension == "apk") { "APK bulunamadı" }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { Installer.install(App.context, apk) }.onFailure { e -> Ops.note("Kurulum açılamadı: ${e.message}") } }
+            "Kurulum ekranı açılıyor. Telefonda 'Yükle'ye basılmalı."
         },
         Tool("linux_durum", "Linux'un kurulu olup olmadığını, süren işi ve son çıktıyı döndürür.", emptyList()) {
             "Kurulu: ${if (Linux.installed()) "evet" else "hayır"}\nSüren iş: ${Linux.running ?: "yok"}\nÇıkış kodu: ${Linux.lastExit ?: "-"}\n" + Linux.tail()
