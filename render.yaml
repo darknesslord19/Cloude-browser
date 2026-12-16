@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: darknes-studio-relay
+    runtime: python
+    plan: free
+    rootDir: relay
+    buildCommand: "true"
+    startCommand: python server.py
+    healthCheckPath: /
+    envVars:
+      - key: SECRET
+        sync: false

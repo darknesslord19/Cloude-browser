@@ -1,0 +1,24 @@
+name: DarknesStudio APK
+on:
+  push:
+    branches: [darknesstudio]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle assembleDebug --no-daemon -PbuildNumber=${{ github.run_number }}
+      - name: Yayınla (tarayıcının "latest" sürümüne dokunmaz)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk DarknesStudio.apk
+          gh release delete darknesstudio --yes --cleanup-tag || true
+          gh release create darknesstudio DarknesStudio.apk --target "$GITHUB_SHA" --latest=false --title "DarknesStudio" --notes "Otomatik derlenen sürüm"

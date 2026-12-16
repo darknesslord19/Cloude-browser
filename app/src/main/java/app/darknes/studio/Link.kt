@@ -1,0 +1,124 @@
+package app.darknes.studio
+
+import androidx.compose.runtime.mutableStateOf
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Claude'un kullandığı araçlar. Yeni özellik = buraya yeni bir satır; sunucu listeyi uygulamadan alır. */
+object Tools {
+    private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
+
+    private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
+
+    private val all = listOf(
+        Tool("projeleri_listele", "DarknesStudio projelerini listeler.", emptyList()) {
+            Store.projects().joinToString("\n") { "#${it.tag} ${it.name} v${it.version} [${it.status}] ${it.pkg}" }.ifEmpty { "Henüz proje yok" }
+        },
+        Tool("proje_olustur", "Yeni Android (Kotlin) projesi oluşturur.", listOf("ad")) {
+            val p = Store.create(it.getString("ad")); "Oluşturuldu: #${p.tag} ${p.name} (${p.pkg})"
+        },
+        Tool("proje_guncelle", "Projenin adını, sürümünü, simgesini (1-2 karakter) ve rengini (#RRGGBB) değiştirir. Değişmeyecek alanı boş ver.", listOf("no", "ad", "surum", "simge", "renk")) {
+            val p = Store.get(it.no()) ?: error("Proje yok")
+            val color = it.optString("renk").removePrefix("#")
+            Store.update(p.copy(
+                name = it.optString("ad").ifBlank { p.name },
+                version = it.optString("surum").ifBlank { p.version },
+                symbol = it.optString("simge").ifBlank { p.symbol }.take(2),
+                color = if (color.length == 6) 0xFF000000 or color.toLong(16) else p.color), "Claude")
+            "Güncellendi"
+        },
+        Tool("dosyalari_listele", "Projedeki dosyaları listeler.", listOf("no")) { Store.files(it.no()).joinToString("\n") },
+        Tool("dosya_oku", "Projeden bir dosya okur.", listOf("no", "yol")) { Store.read(it.no(), it.getString("yol")) },
+        Tool("dosya_yaz", "Dosyayı oluşturur ya da tamamen değiştirir. Eski hali geçmişte saklanır.", listOf("no", "yol", "icerik")) {
+            Store.write(it.no(), it.getString("yol"), it.getString("icerik"), "Claude"); "Kaydedildi"
+        },
+        Tool("dosya_sil", "Projeden bir dosya siler. Geçmişten geri alınabilir.", listOf("no", "yol")) {
+            Store.remove(it.no(), it.getString("yol"), "Claude"); "Silindi"
+        },
+        Tool("kutuphane_ekle", "Maven kütüphanesi ekler (grup:ad:sürüm).", listOf("no", "kutuphane")) {
+            Store.addLibrary(it.no(), it.getString("kutuphane"), "Claude"); "Eklendi"
+        },
+        Tool("derle", "Projeyi GitHub'da derlemeye başlar. Sonucu derleme_durumu ile sorgula.", listOf("no")) { GitHub.build(it.no()) },
+        Tool("derleme_durumu", "Derleme durumunu ve hata logunu döndürür.", listOf("no")) {
+            val p = Store.get(it.no()) ?: error("Proje yok"); p.status + "\n" + p.log
+        },
+    )
+
+    fun describe(): JSONArray = JSONArray().apply {
+        all.forEach { t ->
+            val props = JSONObject()
+            t.args.forEach { props.put(it, JSONObject().put("type", "string")) }
+            put(JSONObject().put("name", t.name).put("description", t.about).put("inputSchema",
+                JSONObject().put("type", "object").put("properties", props).put("required", JSONArray(t.args))))
+        }
+    }
+
+    fun run(name: String, args: JSONObject): String =
+        all.firstOrNull { it.name == name }?.run?.invoke(args) ?: error("Bilinmeyen araç: $name")
+}
+
+/** Aktarıcı sunucudan iş çeker. */
+object Link {
+    val status = mutableStateOf("Kapalı")
+    @Volatile private var base = ""
+    private var thread: Thread? = null
+
+    @Synchronized
+    fun start(url: String) {
+        base = if (url.startsWith("https://") && url.contains("/mcp/")) url.replace("/mcp/", "/app/") else ""
+        if (base.isEmpty()) { show("Kapalı"); return }
+        if (thread?.isAlive == true) return
+        thread = Thread { loop() }.apply { isDaemon = true; start() }
+    }
+
+    private fun show(s: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post { status.value = s }
+    }
+
+    private fun send(url: String, body: String): Int {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 60000
+        c.readTimeout = 40000
+        c.doOutput = true
+        c.requestMethod = "POST"
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(body.toByteArray()) }
+        return c.responseCode
+    }
+
+    private fun loop() {
+        var registered = ""
+        while (base.isNotEmpty()) {
+            val current = base
+            try {
+                if (registered != current) {
+                    check(send("$current/tools", JSONObject().put("tools", Tools.describe()).toString()) == 204) { "kayıt" }
+                    registered = current
+                }
+                val get = URL("$current/poll").openConnection() as HttpURLConnection
+                get.connectTimeout = 60000
+                get.readTimeout = 40000
+                val code = get.responseCode
+                check(code == 200 || code == 204) { "HTTP $code" }
+                show("Bağlı")
+                if (code == 204) continue
+                val job = JSONObject(get.inputStream.bufferedReader().readText())
+                val reply = JSONObject().put("id", job.getString("id"))
+                try {
+                    check(current == base) { "Bağlantı kapatıldı" }
+                    reply.put("text", Tools.run(job.getString("tool"), job.getJSONObject("args"))).put("ok", true)
+                } catch (e: Exception) {
+                    reply.put("text", e.message.toString()).put("ok", false)
+                }
+                send("$current/result", reply.toString())
+            } catch (e: Exception) {
+                show("Bağlanamadı: ${e.message ?: e.javaClass.simpleName}".replace(current, "sunucu"))
+                registered = ""
+                Thread.sleep(3000)
+            }
+        }
+        show("Kapalı")
+    }
+}
