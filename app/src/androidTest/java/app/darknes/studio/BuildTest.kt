@@ -100,6 +100,16 @@ public class MainActivity extends Activity {
     }
 
     @Test
+    fun importedTermux() {
+        val test = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val native = java.io.File(App.context.cacheDir, "native.zip")
+        test.context.assets.open("native.zip").use { i -> native.outputStream().use(i::copyTo) }
+        val p = Import.run("https://github.com/darknesslord19/Termuxxx/tree/sahra-ui", native)
+        assertEquals("com.termux", p.pkg)
+        build(p, "termux.apk")
+    }
+
+    @Test
     fun errorsAreReported() {
         val p = Store.create("Hatali", "app.darknes.test3")
         val path = "java/app/darknes/test3/MainActivity.java"

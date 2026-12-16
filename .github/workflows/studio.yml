@@ -6,10 +6,41 @@ on:
 permissions:
   contents: write
 jobs:
+  # Termux'un C parçaları telefonda derlenemediği için burada hazırlanır (depo yalnız okunur)
+  native:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: C parçalarını derle
+        run: |
+          git clone --depth 1 --branch sahra-ui https://github.com/darknesslord19/Termuxxx termux
+          cd termux
+          find . -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.S' -o -name '*.mk' \) -path '*/src/main/*' | sed 's|^\./||' | LC_ALL=C sort | xargs cat | sha1sum | cut -d' ' -f1 > ../hash.txt
+          ./gradlew :app:assembleDebug --no-daemon
+          cd ..
+          apk=$(ls termux/app/build/outputs/apk/debug/*universal.apk)
+          cp "$apk" termux-github.apk
+          mkdir pack && cd pack
+          unzip -q ../termux-github.apk 'lib/arm64-v8a/*' 'lib/x86_64/*'
+          mv lib/* . && rmdir lib && cp ../hash.txt .
+          zip -qr ../native-darknesslord19-termuxxx.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native
+          path: |
+            native-darknesslord19-termuxxx.zip
+            termux-github.apk
   build:
+    needs: native
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: native, path: . }
+      - run: mkdir -p app/src/androidTest/assets && cp native-darknesslord19-termuxxx.zip app/src/androidTest/assets/native.zip
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
@@ -45,4 +76,4 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk DarknesStudio.apk
           gh release delete darknesstudio --yes --cleanup-tag || true
-          gh release create darknesstudio DarknesStudio.apk --target "$GITHUB_SHA" --latest=false --title "DarknesStudio" --notes "Otomatik derlenen sürüm"
+          gh release create darknesstudio DarknesStudio.apk native-darknesslord19-termuxxx.zip --target "$GITHUB_SHA" --latest=false --title "DarknesStudio" --notes "Otomatik derlenen sürüm"

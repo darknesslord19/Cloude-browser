@@ -8,6 +8,7 @@ import com.android.tools.r8.D8Command
 import com.android.tools.r8.Diagnostic
 import com.android.tools.r8.DiagnosticsHandler
 import com.android.tools.r8.OutputMode
+import org.json.JSONObject
 import org.w3c.dom.Element
 import java.io.File
 import java.io.PrintWriter
@@ -142,10 +143,15 @@ object Builder {
         }
         log.append("Kütüphane: ${jars.size} jar, ${aars.size} aar\n")
 
+        // İçe aktarılan çok modüllü projelerin ek ayarları
+        val config = File(src, "studio.json").takeIf { it.isFile }?.let { JSONObject(it.readText()) } ?: JSONObject()
+        val modules = File(src, "modules").listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }
+        val holders = config.optJSONObject("placeholders")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } }.orEmpty()
+
         // 1: kaynaklar
         step(1)
         val manifest = File(work, "AndroidManifest.xml")
-        mergeManifest(File(src, "AndroidManifest.xml"), aars.map { File(it, "AndroidManifest.xml") }, p.pkg, manifest)
+        mergeManifest(File(src, "AndroidManifest.xml"), (aars + modules).map { File(it, "AndroidManifest.xml") }, p.pkg, manifest, holders)
         val compiled = ArrayList<String>()
         aars.forEach { a ->
             val res = File(a, "res")
@@ -155,6 +161,11 @@ object Builder {
                 compiled.add(zip.path)
             }
         }
+        modules.filter { File(it, "res").isDirectory }.forEach { m ->
+            val zip = File(work, "mod-${m.name}.zip")
+            aapt2(listOf("compile", "--dir", File(m, "res").path, "-o", zip.path), log, src, found)
+            compiled.add(zip.path)
+        }
         if (File(src, "res").isDirectory) {
             val zip = File(work, "res.zip")
             aapt2(listOf("compile", "--dir", File(src, "res").path, "-o", zip.path), log, src, found)
@@ -163,9 +174,9 @@ object Builder {
         val gen = File(work, "gen").apply { mkdirs() }
         val base = File(work, "base.apk")
         val link = mutableListOf("link", "-I", androidJar.path, "--manifest", manifest.path, "--java", gen.path, "-o", base.path,
-            "--auto-add-overlay", "--min-sdk-version", "24", "--target-sdk-version", "34",
-            "--version-code", (p.build + 1).toString(), "--version-name", p.version)
-        val packages = aars.mapNotNull { packageOf(File(it, "AndroidManifest.xml")) }.distinct()
+            "--auto-add-overlay", "--min-sdk-version", "24", "--target-sdk-version", config.optInt("targetSdk", 34).toString(),
+            "--version-code", (config.optInt("versionCode", 0) + p.build + 1).toString(), "--version-name", p.version)
+        val packages = (aars + modules).mapNotNull { packageOf(File(it, "AndroidManifest.xml")) }.distinct() - p.pkg
         if (packages.isNotEmpty()) link += listOf("--extra-packages", packages.joinToString(":"))
         compiled.forEach { link += listOf("-R", it) }
         (aars.map { File(it, "assets") } + File(src, "assets")).filter { it.isDirectory }.forEach { link += listOf("-A", it.path) }
@@ -205,11 +216,17 @@ object Builder {
 
         // 5: imza
         step(5)
-        val keys = KeyStore.getInstance("PKCS12")
-        File(tools, "debug.keystore").inputStream().use { keys.load(it, "android".toCharArray()) }
-        val signer = ApkSigner.SignerConfig.Builder("darknes",
-            keys.getKey("androiddebugkey", "android".toCharArray()) as PrivateKey,
-            listOf(keys.getCertificate("androiddebugkey") as X509Certificate)).build()
+        // Proje kendi imza anahtarını bildiriyorsa o kullanılır; eski kurulumun üstüne kurulabilsin
+        val own = config.optJSONObject("sign")
+        val (key, certificates) = if (own != null) {
+            Jks.load(File(src, own.getString("file")), own.getString("alias"), own.getString("storePassword"), own.getString("keyPassword"))
+        } else {
+            val keys = KeyStore.getInstance("PKCS12")
+            File(tools, "debug.keystore").inputStream().use { keys.load(it, "android".toCharArray()) }
+            (keys.getKey("androiddebugkey", "android".toCharArray()) as PrivateKey) to
+                listOf(keys.getCertificate("androiddebugkey") as X509Certificate)
+        }
+        val signer = ApkSigner.SignerConfig.Builder("darknes", key, certificates).build()
         val signed = File(work, "signed.apk")
         ApkSigner.Builder(listOf(signer)).setInputApk(unsigned).setOutputApk(signed).setMinSdkVersion(24).build().sign()
         signed.copyTo(Store.apk(no), overwrite = true)
@@ -275,7 +292,7 @@ object Builder {
     private fun packageOf(f: File) = if (f.isFile) xml(f).documentElement.getAttribute("package").ifEmpty { null } else null
 
     /** Kütüphanelerin izin ve bileşenlerini projenin manifestine ekler. */
-    private fun mergeManifest(main: File, libs: List<File>, pkg: String, out: File) {
+    private fun mergeManifest(main: File, libs: List<File>, pkg: String, out: File, holders: Map<String, String>) {
         val doc = xml(main)
         val root = doc.documentElement
         root.setAttribute("package", pkg)
@@ -309,6 +326,12 @@ object Builder {
                 }
             }
         }
+        fun replace(e: Element) {
+            val a = e.attributes
+            for (i in 0 until a.length) holders.forEach { (k, v) -> a.item(i).nodeValue = a.item(i).nodeValue.replace("\${$k}", v) }
+            e.elements().forEach(::replace)
+        }
+        if (holders.isNotEmpty()) replace(root)
         TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(out))
     }
 

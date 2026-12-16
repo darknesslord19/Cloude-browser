@@ -21,7 +21,7 @@ object Tools {
         Tool("proje_olustur", "Yeni Android projesi (Java + XML) oluşturur. paket boş olabilir.", listOf("ad", "paket")) {
             val p = Store.create(it.getString("ad"), it.optString("paket")); "Oluşturuldu: #${p.tag} ${p.name} (${p.pkg})"
         },
-        Tool("github_aktar", "Herkese açık bir GitHub deposundaki Java + XML Android uygulamasını yeni proje olarak kopyalar. Depoya yazmaz.", listOf("adres")) {
+        Tool("github_aktar", "Herkese açık bir GitHub deposundaki Java + XML Android uygulamasını (çok modüllü olabilir; dal için .../tree/dal) yeni proje olarak kopyalar. Depoya yazmaz.", listOf("adres")) {
             val p = Import.run(it.getString("adres")); "Aktarıldı: no=${p.no} ${p.name} (${p.pkg}), kütüphaneler: ${p.libs.joinToString()}"
         },
         Tool("proje_guncelle", "Projenin adını, sürümünü, simgesini (1-2 karakter) ve rengini (#RRGGBB) değiştirir. Değişmeyecek alanı boş ver.", listOf("no", "ad", "surum", "simge", "renk")) {

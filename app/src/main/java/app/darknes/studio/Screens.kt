@@ -243,7 +243,7 @@ private fun NewProject(next: Int, onClose: () -> Unit, onCreated: (Int) -> Unit)
     var icon by remember { mutableStateOf<ByteArray?>(null) }
     var importing by remember { mutableStateOf(false) }
     if (importing) {
-        Form("GitHub'dan içe aktar", listOf("github.com/kullanici/depo" to ""), "Aktar", { importing = false }) { v ->
+        Form("GitHub'dan içe aktar", listOf("github.com/kullanici/depo (dal için /tree/dal)" to ""), "Aktar", { importing = false }) { v ->
             onClose()
             act.background { Import.run(v[0]) }
         }

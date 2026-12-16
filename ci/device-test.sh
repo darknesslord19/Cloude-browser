@@ -7,7 +7,7 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 adb shell am instrument -w app.darknes.studio.test/androidx.test.runner.AndroidJUnitRunner | tee test.txt
 adb logcat -d -s AndroidRuntime:E | tail -60
-grep -q "^OK (5 tests)" test.txt || exit 1
+grep -q "^OK (6 tests)" test.txt || exit 1
 for pair in plain:app.darknes.test1 libs:app.darknes.test2 media:app.darknes.test4; do
   name=${pair%:*}; pkg=${pair#*:}
   adb pull /sdcard/Android/data/app.darknes.studio/files/$name.apk $name.apk || exit 1
@@ -26,6 +26,18 @@ sleep 12
 adb exec-out screencap -p > shots/sparky.png
 base64 -w 4000 shots/sparky.png | sed "s/^/B64 sparky /"
 adb shell pidof com.darkness.sparkybrowser.studio || { adb logcat -d -s AndroidRuntime:E; exit 1; }
+# Önce deponun kendi derlemesi, üstüne Studio'nun derlediği kurulur: imza uyumu da sınanır
+adb pull /sdcard/Android/data/app.darknes.studio/files/termux.apk termux.apk || exit 1
+adb install -r termux-github.apk || exit 1
+adb install -r termux.apk || exit 1
+adb logcat -c
+adb shell monkey -p com.termux -c android.intent.category.LAUNCHER 1
+sleep 60
+adb exec-out screencap -p > shots/termux.png
+base64 -w 4000 shots/termux.png | sed "s/^/B64 termux /"
+adb shell pidof com.termux || { adb logcat -d -s AndroidRuntime:E; exit 1; }
+adb logcat -d -s AndroidRuntime:E | tail -40
+adb shell am force-stop com.termux
 adb shell am start -W -n app.darknes.studio/.MainActivity
 sleep 12
 adb exec-out screencap -p > shots/studio.png
