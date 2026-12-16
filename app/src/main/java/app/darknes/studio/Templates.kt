@@ -49,9 +49,7 @@ android {
         versionName = "${p.version}"
     }
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore").takeIf { it.exists() } ?: storeFile
-        }
+        getByName("debug") { storeFile = file("debug.keystore") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -116,10 +114,6 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: darknes-keystore-v1
       - run: gradle assembleDebug --no-daemon -PbuildNumber=${'$'}{{ github.run_number }}
       - name: APK yayınla
         env:

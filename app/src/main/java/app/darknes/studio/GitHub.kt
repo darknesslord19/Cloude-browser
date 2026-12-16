@@ -19,8 +19,7 @@ object GitHub {
             c.instanceFollowRedirects = false
             c.connectTimeout = 30000
             c.readTimeout = 60000
-            c.requestMethod = if (method == "PATCH") "POST" else method
-            if (method == "PATCH") c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            c.requestMethod = method
             c.setRequestProperty("Accept", accept)
             if (auth.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer $auth")
             if (body != null) {
@@ -47,7 +46,7 @@ object GitHub {
 
     private fun json(path: String, method: String = "GET", body: JSONObject? = null) = JSONObject(api(path, method, body))
 
-    private fun push(p: Project): String {
+    private fun push(p: Project, key: ByteArray): String {
         val branch = "proje/${p.tag}"
         val files = Store.files(p.no).associateWith { Store.read(p.no, it) }.toMutableMap()
         files[".github/workflows/build.yml"] = Templates.workflow(p)
@@ -55,6 +54,10 @@ object GitHub {
         files.forEach { (path, text) ->
             tree.put(JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("content", text))
         }
+        // Sabit imza: güncellemeler eski kurulumun üzerine kurulabilsin
+        val blob = json("/git/blobs", "POST", JSONObject().put("encoding", "base64")
+            .put("content", android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP))).getString("sha")
+        tree.put(JSONObject().put("path", "app/debug.keystore").put("mode", "100644").put("type", "blob").put("sha", blob))
         val treeSha = json("/git/trees", "POST", JSONObject().put("tree", tree)).getString("sha")
         val parent = runCatching { json("/git/ref/heads/$branch").getJSONObject("object").getString("sha") }.getOrNull()
         val commit = JSONObject().put("message", "DarknesStudio: ${p.name} ${p.version}").put("tree", treeSha)
@@ -73,13 +76,14 @@ object GitHub {
 
     /** Arka planda derler; sonuç projenin durumuna ve loguna yazılır. */
     fun build(no: Int): String {
+        val key = App.context.assets.open("debug.keystore").use { it.readBytes() }
         require(Prefs.repo.contains('/') && Prefs.token.isNotEmpty()) { "Ayarlar'dan GitHub deposu ve anahtarı girilmeli" }
         val p = Store.get(no) ?: error("Proje yok: $no")
         if (!running.add(no)) return "Zaten derleniyor"
         mark(no, "Gönderiliyor")
         Thread {
             try {
-                val sha = push(p)
+                val sha = push(p, key)
                 mark(no, "Derleniyor")
                 val end = System.currentTimeMillis() + 15 * 60_000
                 while (true) {

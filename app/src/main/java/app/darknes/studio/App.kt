@@ -34,8 +34,13 @@ object Prefs {
 }
 
 class App : Application() {
+    companion object {
+        lateinit var context: Context
+    }
+
     override fun onCreate() {
         super.onCreate()
+        context = this
         Prefs.init(this)
         Store.init(this)
         // Süreç kapanırken yarım kalan derlemeler sonsuza kadar "Derleniyor" görünmesin
