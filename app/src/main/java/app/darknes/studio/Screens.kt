@@ -2,6 +2,8 @@
 
 package app.darknes.studio
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.shadow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -175,14 +177,12 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
         val skin = skin()
         val band = skin === redSkin
         Row(Modifier.fillMaxWidth().then(if (band) Modifier.background(redSkin.brush) else Modifier).padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val logo = when (skin) {
-                redSkin -> Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
-                goldSkin -> Modifier.background(goldSkin.brush, RoundedCornerShape(12.dp))
-                else -> Modifier.background(Brush.linearGradient(listOf(Color(0xFF2F7BEA), Color(0xFF6A55E8))), RoundedCornerShape(12.dp))
-            }
-            Box(Modifier.size(40.dp).then(logo), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Code, null, Modifier.size(22.dp), if (skin === goldSkin) goldSkin.onAccent else Color.White)
-            }
+            val logoShape = RoundedCornerShape(13.dp)
+            Image(
+                painterResource(R.drawable.logo), null,
+                Modifier.size(48.dp).shadow(12.dp, logoShape, ambientColor = Color(0xFF823CDC), spotColor = Color(0xFF823CDC))
+                    .clip(logoShape).border(1.dp, Color(0xFF965AE6).copy(alpha = 0.55f), logoShape),
+            )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 when (skin) {
                     redSkin -> Text("DARKNES STUDIO", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Color.White, maxLines = 1)
