@@ -1,5 +1,7 @@
 package app.darknes.studio
 
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
@@ -70,16 +72,39 @@ class LinkService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var screen: BroadcastReceiver? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("link", "DarknesStudio", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, Intent(this, LinkService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
+        val linked = address().isNotEmpty()
         startForeground(1, Notification.Builder(this, "link").setContentTitle("DarknesStudio")
-            .setContentText("Robot ve Claude bağlantısı çalışıyor").setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentText(if (linked) "Claude bağlantısı açık (pil kullanır)" else "Robot açık")
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .addAction(Notification.Action.Builder(null, "Durdur", stop).build())
             .setOngoing(true).setContentIntent(open).build())
-        if (wake == null) {
-            wake = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "darknes:link").apply { setReferenceCounted(false); acquire() }
+        if (intent?.action == STOP) {
+            Prefs.linkOn = false
+            Prefs.setRobot(false)
+            apply(this)
+            return START_NOT_STICKY
+        }
+        // İşlemci yalnız Claude bağlıyken uyanık tutulur
+        if (linked) {
+            val lock = wake ?: getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "darknes:link").apply { setReferenceCounted(false) }
+            wake = lock
+            lock.acquire()
+        } else wake?.release()
+        // Ekran kapalıyken robot durur
+        if (screen == null) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) = Floating.awake(i.action == Intent.ACTION_SCREEN_ON)
+            }
+            registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+            screen = receiver
         }
         Link.start(address())
         Floating.sync()
@@ -88,11 +113,14 @@ class LinkService : Service() {
 
     override fun onDestroy() {
         wake?.release()
+        screen?.let { unregisterReceiver(it) }
         Link.start("")
         super.onDestroy()
     }
 
     companion object {
+        private const val STOP = "app.darknes.studio.STOP"
+
         private fun address() = if (Prefs.linkOn && Prefs.link.startsWith("https://")) Prefs.link else ""
 
         fun apply(c: Context) {

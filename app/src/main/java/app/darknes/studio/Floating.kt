@@ -68,6 +68,11 @@ object Floating {
         robotAt = at
     }
 
+    /** Ekran kapanınca robotun animasyonu durdurulur. */
+    fun awake(on: Boolean) {
+        main.post { robot?.visibility = if (on) View.VISIBLE else View.GONE; robot?.awake(on) }
+    }
+
     private fun hide() {
         closePanel()
         robot?.let { wm.removeView(it) }

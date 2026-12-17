@@ -141,6 +141,7 @@ object Link {
 
     private fun loop() {
         var registered = ""
+        var wait = 3000L
         while (base.isNotEmpty()) {
             val current = base
             try {
@@ -153,6 +154,8 @@ object Link {
                 get.readTimeout = 40000
                 val code = get.responseCode
                 check(code == 200 || code == 204) { "HTTP $code" }
+                if (current != base) continue
+                wait = 3000L
                 show("Bağlı")
                 if (code == 204) continue
                 val job = JSONObject(get.inputStream.bufferedReader().readText())
@@ -165,9 +168,12 @@ object Link {
                 }
                 send("$current/result", reply.toString())
             } catch (e: Exception) {
+                if (current != base) continue
                 show("Bağlanamadı: ${e.message ?: e.javaClass.simpleName}".replace(current, "sunucu"))
                 registered = ""
-                Thread.sleep(3000)
+                // Sunucuya ulaşılamadıkça denemeler seyrekleşir
+                Thread.sleep(wait)
+                wait = (wait * 2).coerceAtMost(60000L)
             }
         }
         show("Kapalı")

@@ -155,7 +155,16 @@ fun SettingsDialog(act: MainActivity, onClose: () -> Unit) {
                 OutlinedTextField(link, { link = it }, label = { Text("Bağlayıcı adresi") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 Spacer(Modifier.height(10.dp))
-                Button({ Prefs.link = link; Prefs.linkOn = true; LinkService.apply(act) }, Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.small) { Text("Bağlan") }
+                var on by remember { mutableStateOf(Prefs.linkOn && Prefs.link.isNotEmpty()) }
+                if (on) {
+                    Button({ Prefs.linkOn = false; on = false; LinkService.apply(act); Floating.refresh() }, Modifier.fillMaxWidth().height(48.dp),
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, Color(0xFF1A0605))) { Text("Bağlantıyı kes", fontWeight = FontWeight.Bold) }
+                } else {
+                    Button({ Prefs.link = link; Prefs.linkOn = true; on = true; LinkService.apply(act); Floating.refresh() },
+                        Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.small) { Text("Bağlan") }
+                }
+                Caption("Bağlantı açıkken pil harcar. Kestiğinde sen bağlanana kadar kapalı kalır.")
                 Line(Icons.Rounded.Edit, "Claude dosyalara yazabilsin", end = {
                     var write by remember { mutableStateOf(Prefs.write) }
                     Switch(write, { write = it; Prefs.write = it })

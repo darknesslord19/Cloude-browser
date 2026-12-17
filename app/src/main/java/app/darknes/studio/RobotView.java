@@ -28,6 +28,11 @@ public class RobotView extends FrameLayout {
         void dropped();
     }
 
+    public void awake(boolean on) {
+        if (on) web.onResume();
+        else web.onPause();
+    }
+
     public void setMover(Mover m) {
         mover = m;
     }
