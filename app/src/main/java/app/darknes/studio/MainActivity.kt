@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -77,7 +76,7 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:$packageName")))
     }
 
-    fun toast(text: String) = runOnUiThread { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
+    fun toast(text: String) = runOnUiThread { Notice.show(this, text) }
 
     fun attempt(block: () -> Unit) {
         runCatching(block).onFailure { toast(it.message ?: "Hata") }

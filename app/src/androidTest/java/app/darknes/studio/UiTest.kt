@@ -43,6 +43,12 @@ class UiTest {
                 Thread.sleep(500)
             }
         }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.recreate()
+            scenario.onActivity { Prefs.setTheme("altın"); it.toast("Uygulama güncel (2.0.0)") }
+            Thread.sleep(300)
+            shot("tema-bildirim")
+        }
         instrumentation.runOnMainSync { settingsStart = ""; Prefs.setTheme(old); Link.status.value = "Kapalı" }
     }
 }
