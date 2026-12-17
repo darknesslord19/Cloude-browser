@@ -176,7 +176,7 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
         val skin = skin()
         val band = skin === redSkin
         Row(Modifier.fillMaxWidth().then(if (band) Modifier.background(redSkin.brush) else Modifier).padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.logo), "DarknesStudio", Modifier.size(58.dp).clip(RoundedCornerShape(13.dp)))
+            Image(painterResource(R.drawable.logo), "DarknesStudio", Modifier.size(58.dp)) // tamamı görünür, kırpılmaz
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 when (skin) {
                     redSkin -> Text("DARKNES STUDIO", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Color.White, maxLines = 1)
