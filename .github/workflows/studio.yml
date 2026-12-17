@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Commit mesajında [hizli] varsa emülatör testleri atlanır (küçük değişiklikler için)
+env:
+  HIZLI: ${{ contains(github.event.head_commit.message, '[hizli]') }}
 jobs:
   # Termux'un C parçaları telefonda derlenemediği için burada hazırlanır (depo yalnız okunur)
   native:
@@ -12,9 +15,21 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Termux dalının son hali
+        id: termux
+        run: echo "sha=$(git ls-remote https://github.com/darknesslord19/Termuxxx refs/heads/sahra-ui | cut -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            native-darknesslord19-termuxxx.zip
+            termux-github.apk
+          key: native-v1-${{ steps.termux.outputs.sha }}
       - uses: actions/setup-java@v4
+        if: steps.cache.outputs.cache-hit != 'true'
         with: { distribution: temurin, java-version: '17' }
       - name: C parçalarını derle
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch sahra-ui https://github.com/darknesslord19/Termuxxx termux
           cd termux
@@ -48,6 +63,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: bash ci/check-libs.sh
+        if: env.HIZLI != 'true'
       - name: aapt2 (Sketchware-Pro kopyasından) ve SDK
         run: |
           base=https://raw.githubusercontent.com/darknesslord19/Sketchware-Pro/637cda551f19386012d1b853f21d9e2a600d575c/app/src/main/assets/aapt
@@ -56,12 +72,14 @@ jobs:
             curl -fsSL $base/aapt2-$abi -o app/src/main/jniLibs/$abi/libaapt2.so
           done
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" > /dev/null
-      - run: gradle assembleDebug assembleDebugAndroidTest --no-daemon -PbuildNumber=${{ github.run_number }}
+      - run: gradle assembleDebug ${{ env.HIZLI != 'true' && 'assembleDebugAndroidTest' || '' }} --no-daemon -PbuildNumber=${{ github.run_number }}
       - name: Emülatör hızlandırma
+        if: env.HIZLI != 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Telefonda derleme testi
+        if: env.HIZLI != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
