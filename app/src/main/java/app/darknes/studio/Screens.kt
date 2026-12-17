@@ -3,7 +3,6 @@
 package app.darknes.studio
 
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.draw.shadow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -177,12 +176,7 @@ fun HomeScreen(onOpen: (Int) -> Unit, onSettings: () -> Unit) {
         val skin = skin()
         val band = skin === redSkin
         Row(Modifier.fillMaxWidth().then(if (band) Modifier.background(redSkin.brush) else Modifier).padding(20.dp, 18.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val logoShape = RoundedCornerShape(13.dp)
-            Image(
-                painterResource(R.drawable.logo), null,
-                Modifier.size(48.dp).shadow(12.dp, logoShape, ambientColor = Color(0xFF823CDC), spotColor = Color(0xFF823CDC))
-                    .clip(logoShape).border(1.dp, Color(0xFF965AE6).copy(alpha = 0.55f), logoShape),
-            )
+            Image(painterResource(R.drawable.logo), "DarknesStudio", Modifier.size(58.dp).clip(RoundedCornerShape(13.dp)))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 when (skin) {
                     redSkin -> Text("DARKNES STUDIO", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Color.White, maxLines = 1)
