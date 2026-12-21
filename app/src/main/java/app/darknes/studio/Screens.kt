@@ -291,10 +291,7 @@ private fun NewProject(next: Int, onClose: () -> Unit, onCreated: (Int) -> Unit)
 private fun readIcon(c: android.content.Context, uri: android.net.Uri): ByteArray {
     val source = c.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
     requireNotNull(source) { "Resim okunamadı" }
-    val bitmap = android.graphics.Bitmap.createScaledBitmap(source, 192, 192, true)
-    val out = java.io.ByteArrayOutputStream()
-    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-    return out.toByteArray()
+    return squarePng(source, 512)
 }
 
 private class Entry(val id: String, val title: String, val icon: ImageVector, val value: String = "")

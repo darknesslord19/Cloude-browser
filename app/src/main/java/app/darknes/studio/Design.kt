@@ -35,7 +35,21 @@ import java.io.ByteArrayOutputStream
 private val colors = listOf(0xFF6A55E8, 0xFF8B7CFF, 0xFF1D63C9, 0xFF35C8E0, 0xFF00796B, 0xFF2FD39A, 0xFFF5B23D, 0xFFC2410C,
     0xFFFF5F5F, 0xFFBE2D6B, 0xFF111114, 0xFF2B2F3A, 0xFFFFFFFF)
 
-private fun drawIcon(text: String, top: Long, bottom: Long, shape: Int, picture: Bitmap?): Bitmap {
+private fun drawIcon(text: String, top: Long, bottom: Long, shape: Int, picture: Bitmap?, full: Boolean = false): Bitmap {
+    if (picture != null && full) {
+        // Resim ikonun tamamı: ortadan kare kesilir, seçilen şekle göre köşeleri yuvarlanır
+        val s = 512
+        val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val r = when (shape) { 0 -> 0f; 1 -> 117f; else -> s / 2f }
+        c.drawRoundRect(RectF(0f, 0f, s.toFloat(), s.toFloat()), r, r, p)
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        val side = minOf(picture.width, picture.height)
+        val from = android.graphics.Rect((picture.width - side) / 2, (picture.height - side) / 2, (picture.width + side) / 2, (picture.height + side) / 2)
+        c.drawBitmap(picture, from, RectF(0f, 0f, s.toFloat(), s.toFloat()), p)
+        return out
+    }
     val size = 192f
     val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -107,6 +121,7 @@ fun DesignPage(p: Project) {
     var bottom by remember { mutableStateOf(p.color) }
     var shape by remember { mutableIntStateOf(1) }
     var picture by remember { mutableStateOf<Bitmap?>(null) }
+    var full by remember { mutableStateOf(true) }
     var back1 by remember { mutableStateOf(0xFF111114) }
     var back2 by remember { mutableStateOf(0xFF2B2F3A) }
     val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -118,7 +133,7 @@ fun DesignPage(p: Project) {
             act.toast("Arka plan eklendi, tekrar derle")
         }
     }
-    val preview = remember(text, top, bottom, shape, picture) { drawIcon(text, top, bottom, shape, picture) }
+    val preview = remember(text, top, bottom, shape, picture, full) { drawIcon(text, top, bottom, shape, picture, full) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Head("Uygulama ikonu")
@@ -136,6 +151,7 @@ fun DesignPage(p: Project) {
         OutlinedButton({ if (picture == null) pickIcon.launch("image/*") else picture = null }, Modifier.fillMaxWidth()) {
             Text(if (picture == null) "Galeriden resim koy" else "Resmi kaldır")
         }
+        if (picture != null) FilterChip(full, { full = !full }, { Text("Resim ikonun tamamını kaplasın") })
         Button({
             act.attempt {
                 Store.setIcon(p.no, preview.bytes(Bitmap.CompressFormat.PNG))

@@ -10,7 +10,7 @@ import java.net.URL
 object Tools {
     private class Tool(val name: String, val about: String, val args: List<String>, val run: (JSONObject) -> String)
 
-    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur", "linux_kur", "linux_komut", "linux_sdk", "linux_apk_kur")
+    private val writes = setOf("github_aktar", "proje_olustur", "proje_guncelle", "dosya_yaz", "ikon_yaz", "dosya_duzenle", "dosya_sil", "kutuphane_ekle", "derle", "kur", "linux_kur", "linux_komut", "linux_sdk", "linux_apk_kur")
 
     private fun JSONObject.no() = getString("no").trim().removePrefix("#").toInt()
 
@@ -39,6 +39,12 @@ object Tools {
         Tool("dosya_yaz", "Dosyayı oluşturur ya da tamamen değiştirir. Eski hali geçmişte saklanır.", listOf("no", "yol", "icerik")) {
             Store.write(it.no(), it.getString("yol"), it.getString("icerik"), "Claude")
             Ops.stage(0); Ops.note("Claude yazdı: " + it.getString("yol").substringAfterLast('/')); "Kaydedildi"
+        },
+        Tool("ikon_yaz", "Resmi (PNG/JPEG, base64) projenin uygulama ikonu yapar. Kare kırpılır, 512 piksel olur, çerçeve eklenmez. Resim için content değerini sha256:<hex>:<dosya yolu> biçiminde dosyadan ver.", listOf("no", "content")) {
+            val raw = android.util.Base64.decode(it.getString("content").trim().substringAfter("base64,"), android.util.Base64.DEFAULT)
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: error("Resim okunamadı")
+            Store.setIcon(it.no(), squarePng(bmp, 512))
+            Ops.stage(0); Ops.note("Claude ikon koydu"); "İkon kaydedildi, tekrar derle"
         },
         Tool("dosya_duzenle", "Dosyada tek geçen bir metni yenisiyle değiştirir (kes/yapıştır).", listOf("no", "yol", "eski", "yeni")) {
             val text = Store.read(it.no(), it.getString("yol"))
@@ -178,4 +184,13 @@ object Link {
         }
         show("Kapalı")
     }
+}
+
+/** Resmi ortadan kare keser, boyutlandırır, PNG verir (ezilmez). */
+fun squarePng(src: android.graphics.Bitmap, size: Int): ByteArray {
+    val side = minOf(src.width, src.height)
+    val crop = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+    val out = java.io.ByteArrayOutputStream()
+    android.graphics.Bitmap.createScaledBitmap(crop, size, size, true).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+    return out.toByteArray()
 }
