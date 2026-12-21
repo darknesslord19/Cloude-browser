@@ -65,6 +65,8 @@ object Linux {
         await(inside(script), minutes)
     }
 
+    fun log(line: String) { log.appendText("\n$line\n") }
+
     fun tail(chars: Int = 6000): String {
         if (!log.isFile) return ""
         java.io.RandomAccessFile(log, "r").use { f ->

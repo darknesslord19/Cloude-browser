@@ -42,6 +42,7 @@ object Builder {
     @Synchronized
     fun start(no: Int): String {
         val p = Store.get(no) ?: error("Proje yok")
+        if (GradleMode.isGradle(no)) return GradleMode.build(no)
         if (running.value != 0 || busy) return "Başka bir derleme sürüyor"
         busy = true
         running.value = no

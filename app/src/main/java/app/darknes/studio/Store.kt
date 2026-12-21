@@ -86,6 +86,7 @@ object Store {
     fun update(p: Project, who: String) {
         val old = get(p.no) ?: return
         save(p)
+        if (GradleMode.isGradle(p.no)) return
         if (old.name != p.name) write(p.no, "res/values/strings.xml", Templates.strings(p), who)
         if (old.color != p.color && file(p.no, "res/drawable/ic_launcher.xml").isFile)
             write(p.no, "res/drawable/ic_launcher.xml", Templates.icon(p), who)

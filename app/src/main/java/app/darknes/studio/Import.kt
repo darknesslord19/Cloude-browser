@@ -19,7 +19,7 @@ object Import {
         try {
             Ops.step("GitHub'dan indiriliyor: $repo")
             download("https://codeload.github.com/$owner/$repo/zip/" + if (branch.isEmpty()) "HEAD" else "refs/heads/$branch", temp)
-            val project = convert(temp, owner, repo, native)
+            val project = if (GradleMode.looks(temp)) GradleMode.import(temp, repo) else convert(temp, owner, repo, native)
             Ops.done("İçe aktarıldı: ${project.name}", "happy")
             return project
         } catch (e: Exception) {
